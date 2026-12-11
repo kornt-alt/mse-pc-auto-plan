@@ -9,7 +9,10 @@
     "test": "node --test \"scheduler/__tests__/*.test.js\" \"services/__tests__/*.test.js\" \"utils/__tests__/*.test.js\" \"middleware/__tests__/*.test.js\" \"db/__tests__/*.test.js\" \"state/__tests__/*.test.js\"",
     "db:check": "node scripts/ensureSchema.js",
     "db:apply": "node scripts/ensureSchema.js --apply",
-    "db:sql": "node scripts/ensureSchema.js --sql"
+    "db:sql": "node scripts/ensureSchema.js --sql",
+    "db:export": "node scripts/exportPlantData.js",
+    "db:load-dev":"node scripts/loadDevData.js",
+    "db:setup-dev": "node scripts/ensureSchema.js --apply && node scripts/loadDevData.js --apply"
   },
   "engines": {
     "node": ">=21 <25"
