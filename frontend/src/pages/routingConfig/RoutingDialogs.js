@@ -291,37 +291,16 @@ export const EditMachineDialog = ({ show, row, machines, jigs, onHide, onSaved, 
               onChange={(v) => setForm((f) => ({ ...f, machine: v }))}
             />
           </Col>
-          <Col xs={6} md={3}>
-            <Form.Label className="small">เวลาต่อชิ้น (นาที)</Form.Label>
-            <Form.Control
-              type="number"
-              min="0"
-              step="any"
-              value={form.cycle_time}
-              onChange={(e) => setForm((f) => ({ ...f, cycle_time: e.target.value }))}
-            />
-          </Col>
-          <Col xs={6} md={3}>
-            <Form.Label className="small" title="ระบบบวกเข้ากับเวลาต่อชิ้นตอนคำนวณแผน">
-              เวลาหยิบจับ (นาที/ชิ้น)
-            </Form.Label>
-            <Form.Control
-              type="number"
-              min="0"
-              step="any"
-              value={form.handling_time}
-              onChange={(e) => setForm((f) => ({ ...f, handling_time: e.target.value }))}
-            />
-          </Col>
-          <Col xs={6} md={3}>
-            <Form.Label className="small">เวลาตั้งเครื่อง (นาที)</Form.Label>
-            <Form.Control
-              type="number"
-              min="0"
-              step="any"
-              value={form.setup_time}
-              onChange={(e) => setForm((f) => ({ ...f, setup_time: e.target.value }))}
-            />
+          {/* เวลา (CT/หยิบจับ/Setup) แก้ที่ตาราง "แก้ค่า" หรือหน้า "ตรวจ CT ข้ามรุ่น" เท่านั้น (2026-12-22)
+              — ลดทางแก้ CT ให้เหลือทางหลัก ไดอะล็อกนี้ยังส่งค่าเดิมกลับไปครบ เพราะ PUT /machine_config/:id
+              เขียนทุกคอลัมน์ (ไม่ส่ง = กลายเป็น NULL) */}
+          <Col xs={12}>
+            <div className="small text-muted border rounded px-2 py-1" data-testid="machine-times-readonly">
+              เวลาต่อชิ้น <span className="num">{form.cycle_time}</span> · หยิบจับ{' '}
+              <span className="num">{form.handling_time}</span> · ตั้งเครื่อง{' '}
+              <span className="num">{form.setup_time}</span>
+              <span className="ms-2">— แก้เวลาที่โหมด "แก้ค่า" หรือหน้า "ตรวจ CT ข้ามรุ่น"</span>
+            </div>
           </Col>
           <Col xs={6} md={3}>
             <Form.Label className="small">รหัสจิ๊ก</Form.Label>

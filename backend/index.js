@@ -44,7 +44,6 @@ app.use('/api/users', require('./routes/users'));
 app.use('/api/system', require('./routes/system'));
 app.use('/api/orders', require('./routes/orders'));
 app.use('/api/schedule', require('./routes/schedule'));
-app.use('/api/seed', require('./routes/seeds'));
 app.use('/api', require('./routes/uploads')); // /upload/*, /product-master/upload-csv
 app.use('/api', require('./routes/calendar')); // /calendar*, /holiday*
 app.use('/api/production', require('./routes/production'));

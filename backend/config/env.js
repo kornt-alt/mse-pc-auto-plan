@@ -23,13 +23,9 @@ const env = {
   DB_POOL_MAX: parseInt(process.env.DB_POOL_MAX) || 10,
 
   // Files / integration
-  CSV_BASE_DIR: process.env.CSV_BASE_DIR || '',
   DRAWINGS_DIR: process.env.DRAWINGS_DIR || '',
   // โฟลเดอร์เก็บไฟล์แนบของ Release/Material/Confirm (order_date_log) — ต้องมีจริง + Node เขียนได้
   ORDER_ATTACHMENTS_DIR: process.env.ORDER_ATTACHMENTS_DIR || '',
-  SAP_PYTHON_EXE: process.env.SAP_PYTHON_EXE || 'python',
-  SAP_SCRIPT_PATH: process.env.SAP_SCRIPT_PATH || '',
-  SAP_TIMEOUT_MS: parseInt(process.env.SAP_TIMEOUT_MS) || 300000,
 
   // หมายเหตุ: ไม่มี HANA_* ที่นี่โดยตั้งใจ — การ์ด "ดึง Order จาก SAP" ยิงจาก browser เอง
   // (เครื่อง server อยู่ใน DMZ ไม่มีเส้นทางไป plb044) ค่าตั้งอยู่ที่ frontend/.env เป็น REACT_APP_HANA_*
