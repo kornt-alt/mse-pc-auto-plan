@@ -27,6 +27,7 @@ const { cleanRefreshRows, cleanBatchList } = require('../utils/orderRefresh');
 
 const { loadMachineUnits } = require('../services/machineUnitService');
 const { machineUnitOf } = require('../scheduler/dayUnit');
+const { compareMachines, compareRouting } = require('../services/importCompare');
 
 const router = express.Router();
 const writeRoles = requireRole('ADMIN', 'PLANNER');
@@ -120,8 +121,9 @@ const maxIdOf = async (t, table) =>
 //                                        จาก machine_config ที่กำลังจะถูกลบ
 //   afterInsert(t, ids, rows)         — ids เรียงตามลำดับที่แทรก ตรงกับ rows ทีละตัว
 //   unregistered — ชื่อเครื่องที่ยังไม่อยู่ในทะเบียนเครื่องจักร (เฉพาะ machine_config) → เตือนใน preview + ข้อความ
+//   compareWith(rows, models) — (dry-run) ค่าใน DB ที่จะถูกทับ → preview.overwrite; models = null คือทั้งตาราง
 const writeConfigTable = async (req, res, {
-  table, columns, parsed, label, beforeDelete, afterInsert, unregistered = [],
+  table, columns, parsed, label, beforeDelete, afterInsert, compareWith, unregistered = [],
 }) => {
   const warn = unregistered.length
     ? ` · ⚠️ เครื่องที่ยังไม่อยู่ในทะเบียนเครื่องจักร ${unregistered.length} เครื่อง: ${unregistered.slice(0, 10).join(', ')}${unregistered.length > 10 ? ' …' : ''} (หน่วยตาม keyword ใน .env)`
@@ -148,6 +150,7 @@ const writeConfigTable = async (req, res, {
           duplicates_in_file: removed,
           models_affected: models.length,
           delete_existing: deleteExisting,
+          overwrite: await compareWith(rows, models),
           ...extra,
         },
       });
@@ -177,6 +180,7 @@ const writeConfigTable = async (req, res, {
         to_insert: rows.length,
         duplicates_in_file: removed,
         delete_existing: existing[0]?.n ?? 0,
+        overwrite: await compareWith(rows, null),
         ...extra,
       },
     });
@@ -606,6 +610,7 @@ router.post('/upload/machines', verifyToken, writeRoles, uploadSingle, async (re
       columns,
       parsed,
       unregistered,
+      compareWith: compareMachines({ columns, extrasIdx, hasComments, hasHandling, hasJigTable }),
       label: 'Machine Config',
       beforeDelete: hasJigTable ? clearExtraJigs : undefined,
       afterInsert: hasJigTable ? writeExtraJigsAt(extrasIdx) : undefined,
@@ -630,6 +635,7 @@ router.post('/upload/routing', verifyToken, writeRoles, uploadSingle, async (req
       ]);
     await writeConfigTable(req, res, {
       table: 'routing_config',
+      compareWith: compareRouting,
       columns: ['model', 'flow_index', 'step_index', 'step_name', 'setup_group'],
       parsed,
       label: 'Routing',

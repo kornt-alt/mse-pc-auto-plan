@@ -7,6 +7,7 @@
 import React, { useState, useEffect } from 'react';
 import { Container, Card, Button, Form, Spinner, Modal, Table } from 'react-bootstrap';
 import { apiCall } from '../../api/client';
+import OverwriteWarning from './OverwriteWarning';
 import PageHeader from '../../components/shared/PageHeader';
 import ConfirmModal from '../../components/shared/ConfirmModal';
 import { TEMPLATE_SPECS, downloadTemplate, exampleRow } from '../../utils/importTemplates';
@@ -92,6 +93,7 @@ export const ImportPreviewSummary = ({ preview }) => {
           จะลบข้อมูลเดิม <strong>{preview.delete_existing ?? 0} แถว</strong> (เฉพาะ {preview.models_affected ?? 0} Model ที่พบในไฟล์) แล้วใส่ข้อมูลอัปเดต <strong>{preview.to_insert ?? 0} แถว</strong>
         </div>
       )}
+      <OverwriteWarning overwrite={preview.overwrite} />
       {preview.unregistered_machines?.length > 0 && (
         <div className="alert alert-warning py-2 mb-3" role="alert">
           <i className="bi bi-cpu me-2" aria-hidden="true" />
