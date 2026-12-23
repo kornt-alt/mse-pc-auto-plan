@@ -14,6 +14,9 @@ const { verifyToken, requireRole } = require('../middleware/auth');
 const { sendError } = require('../middleware/errorHandler');
 const { buildMachineQueue, expandSubs } = require('../services/machineQueue');
 const { formatThaiTimestamp, nowBangkokString } = require('../utils/dates');
+const { resolveTrackingFlow } = require('../scheduler/flowPick');
+const { buildStepMachineOptions, stepKey } = require('../utils/stepMachineOptions');
+const { parseStepMachines } = require('../utils/stepMachines');
 const {
   buildIdentities,
   canEditRecord,
@@ -239,8 +242,18 @@ router.get('/tracking/:batchId', verifyToken, allRoles, async (req, res) => {
     const batchId = req.params.batchId;
 
     // FIX: TOP 1 ORDER BY id — เดิม .first() พึ่ง implicit order
+    // คอลัมน์ DDL รันมือ — ไม่มี = ไม่ล็อกเส้นทาง / ไม่มี pin (house style เดียวกับ routes/orders.js)
+    const colExists = async (t, c) =>
+      (await query(`SELECT COL_LENGTH('${t}','${c}') AS c`))[0].c != null;
+    const [hasFlowLocked, hasStepMachines, hasActive] = await Promise.all([
+      colExists('orders', 'flow_locked'),
+      colExists('orders', 'step_machines'),
+      colExists('machine_config', 'is_active'),
+    ]);
     const orderRows = await query(
-      'SELECT TOP 1 model, qty, description FROM orders WHERE batch = @b ORDER BY id',
+      `SELECT TOP 1 model, qty, description, wip_flow_index, wip_start_step_index
+              ${hasFlowLocked ? ', flow_locked' : ''}${hasStepMachines ? ', step_machines' : ''}
+         FROM orders WHERE batch = @b ORDER BY id`,
       { b: batchId }
     );
     const orderInfo = orderRows[0];
@@ -304,6 +317,34 @@ router.get('/tracking/:batchId', verifyToken, allRoles, async (req, res) => {
       }
     }
 
+    // เครื่องทางเลือกต่อ step (หน้างานยืนยัน/เลือกเครื่องที่รันจริงก่อนบันทึก — 2026-12-22)
+    // flow = flow ที่ batch รันจริง ด้วยกติกาเดียวกับ engine (resolveTrackingFlow) · ไม่รู้ = รวมทุก flow
+    // pin = เครื่องที่ PC ล็อกไว้ใน orders.step_machines (key = ชื่อ step upper)
+    let stepOptions = new Map();
+    let pins = {};
+    if (orderInfo) {
+      const [routingRows, optionRows] = await Promise.all([
+        query(
+          'SELECT flow_index, step_index, step_name FROM routing_config WHERE model = @model',
+          { model: orderModelName }
+        ),
+        query(
+          `SELECT flow_index, step_index, alternative_index, machine${hasActive ? ', is_active' : ''}
+             FROM machine_config WHERE model = @model`,
+          { model: orderModelName }
+        ),
+      ]);
+      const flowIndex = resolveTrackingFlow({
+        routingRows,
+        machineRows: optionRows,
+        order: orderInfo,
+        records: actualRecords,
+        planStepNames: plannedSteps.map((p) => p.step),
+      });
+      stepOptions = buildStepMachineOptions({ routingRows, machineRows: optionRows, flowIndex });
+      pins = hasStepMachines ? parseStepMachines(orderInfo.step_machines) : {};
+    }
+
     // Map เพื่อคง insertion order เหมือน dict เดิม (past_steps ไล่ตามลำดับที่เจอ)
     const actualDict = new Map();
     for (const rec of actualRecords) {
@@ -365,6 +406,8 @@ router.get('/tracking/:batchId', verifyToken, allRoles, async (req, res) => {
       resultData.push({
         processStep: p.step,
         machine: p.machine,
+        machineOptions: stepOptions.get(stepKey(p.step)) || [p.machine],
+        pinnedMachine: pins[stepKey(p.step)] || null,
         comments: stepComments,
         qtyOK: act ? act.qtyOK : null,
         qtyNG: act ? act.qtyNG : null,

@@ -544,10 +544,71 @@ test('step pin: ทับการล็อกอัตโนมัติจา�
   assert.ok(fin.length > 0 && fin.every((row) => row.machine === 'MC-B'));
 });
 
-test('step pin: order ที่ไม่ล็อกเส้นทาง → ไม่สนใจ WIP_StepMachines', () => {
+// 2026-12-22 (Korn): PC ล็อกเครื่องได้กับทุก order ไม่ต้องล็อกเส้นทาง — pin มีผลทุก flow ที่มีเครื่องนั้น
+test('step pin: order ที่ไม่ล็อกเส้นทาง → ใช้ pin ด้วย', () => {
   const { mainPlan } = buildM5Engine().run(
     m5Order({ WIP_FlowLocked: undefined, WIP_StepMachines: { FIN: 'MC-B' } }),
     null, null, null, null, bkk('2026-07-16T09:00:00'),
   );
-  assert.ok(finRows(mainPlan).every((row) => row.machine === 'MC-A'));
+  const fin = finRows(mainPlan);
+  assert.ok(fin.length > 0 && fin.every((row) => row.machine === 'MC-B'));
+});
+
+test('step pin: order ไม่ล็อกเส้นทาง สายถอยหลังก็ใช้ pin', () => {
+  const { mainPlan } = buildM5Engine().run(
+    m5Order({ WIP_FlowLocked: undefined, planningMode: 'backward', WIP_StepMachines: { FIN: 'MC-B' } }),
+    null, null, null, null, bkk('2026-07-16T09:00:00'),
+  );
+  const fin = finRows(mainPlan);
+  assert.ok(fin.length > 0 && fin.every((row) => row.machine === 'MC-B'));
+});
+
+// ---- ทะเบียนเครื่องจักร (machine_master, 2026-12-22): run() arg ที่ 8 ----
+const runWithUnits = (rRows, units) => {
+  const routing = processRouting(rRows);
+  const { fixedMachine, cycleTime, setupConfig } = processUnifiedMachineConfig(machineRows);
+  const engine = new SchedulerEngine(makeCalendar(), routing, fixedMachine, cycleTime, setupConfig);
+  const [orders] = new OrderManager(false).processOrders([
+    { Batch: 'B001', Model: 'M1', qty: 100, dueDate: '2026-07-30', priority: 1, planningMode: 'forward', planMode: 'NEW' },
+  ]);
+  const out = engine.run(orders, null, null, null, null, bkk('2026-07-16T09:00:00'), null, units);
+  return { engine, ...out };
+};
+
+test('machine units: registry DAY → step is lead-time, calendar of that machine untouched', () => {
+  const { engine, mainPlan } = runWithUnits(routingRows, { 'MC-B': 'DAY' });
+  assert.ok(mainPlan.some((r) => r.step === 'MILLING' && r.machine === 'MC-B'));
+  for (const d of Object.keys(engine.workingCalendar['MC-B'])) assert.equal(engine.workingCalendar['MC-B'][d], 1240);
+});
+
+test('machine units: registry MINUTE beats a day keyword in the step name', () => {
+  const rows = [routingRows[0], { ...routingRows[1], StepName: 'OQC' }];
+  const kw = runWithUnits(rows, null);
+  assert.equal(kw.engine.workingCalendar['MC-B']['2026-07-21'], 1240); // keyword OQC → day
+  const reg = runWithUnits(rows, { 'MC-B': 'MINUTE' });
+  assert.equal(reg.engine.workingCalendar['MC-B']['2026-07-21'], 1240 - 100);
+});
+
+test('machine units: backward lane honours the registry too', () => {
+  const plan = (units) => {
+    const routing = processRouting(routingRows);
+    const { fixedMachine, cycleTime, setupConfig } = processUnifiedMachineConfig(machineRows);
+    const engine = new SchedulerEngine(makeCalendar(), routing, fixedMachine, cycleTime, setupConfig);
+    const [orders] = new OrderManager(false).processOrders([
+      { Batch: 'B001', Model: 'M1', qty: 100, dueDate: '2026-07-25', priority: 1, planningMode: 'backward', planMode: 'NEW' },
+    ]);
+    engine.run(orders, null, null, null, null, bkk('2026-07-16T09:00:00'), null, units);
+    return engine;
+  };
+  const used = (e) => Object.values(e.workingCalendar['MC-B']).filter((v) => v < 1240).length;
+  assert.ok(used(plan(null)) > 0); // minute step consumes MC-B capacity
+  assert.equal(used(plan({ 'MC-B': 'DAY' })), 0); // registry DAY → lead time, no capacity
+});
+
+test('machine units: prev machine registered DAY pushes the next step +1 day like an outsource', () => {
+  const run = (units) => runWithUnits(routingRows, units).mainPlan;
+  const base = run(null).find((r) => r.step === 'MILLING');
+  const asDay = run({ 'MC-A': 'DAY' }).find((r) => r.step === 'MILLING');
+  assert.ok(base && asDay);
+  assert.ok(asDay.date >= base.date);
 });

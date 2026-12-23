@@ -19,6 +19,10 @@ const { markEditOnSuccess } = require('../middleware/markEdit');
 const { familyPrefix } = require('../services/routingSuggest');
 const { parseMoveRequest, neighborIndex, sortedIndicesFromRows } = require('../utils/routingOrder');
 const { parseBulkEdit, findEmptiedSteps } = require('../utils/routingBulkEdit');
+const { parseTimeEdits } = require('../utils/routingTimes');
+const { isDayUnitStep } = require('../scheduler/dayUnit');
+const { DAY_UNIT_KEYWORDS } = require('../config/constants');
+const { loadMachineUnits } = require('../services/machineUnitService');
 
 const router = express.Router();
 
@@ -203,6 +207,100 @@ router.post('/routing_machine_config/bulk_create', verifyToken, writeRoles, mark
       }
     });
     res.json({ message: 'New model created successfully' });
+  } catch (err) {
+    sendError(req, res, err);
+  }
+});
+
+// ================================================================
+// GET /api/routing_review — ทุกแถวของ machine_config ทุก model (หน้า "ตรวจ CT ข้ามรุ่น")
+// ไม่มีต้นฉบับใน Python — เพิ่มใหม่ 2026-12-22 หลังนำเข้า routing 629 รุ่นที่ CT ยังต้องไล่ตรวจ
+//
+// ชื่อ step มาจาก routing_config แบบ OUTER APPLY TOP 1 ไม่ใช่ LEFT JOIN — ถ้ามี routing ซ้ำ
+// (model, flow, step) LEFT JOIN จะทำให้แถวเครื่องซ้ำและถูกแก้สองรอบ
+// is_day_unit คำนวณด้วย isDayUnitStep ตัวเดียวกับ engine — บอกหน้าจอว่า CT แถวนั้นเป็น "วัน"
+// ไม่ใช่ "นาที/ชิ้น" (ตาม SCHED_DAY_UNIT_KEYWORDS ของ process นี้ — แก้ .env ต้อง restart)
+// ================================================================
+router.get('/routing_review', verifyToken, readRoles, async (req, res) => {
+  try {
+    const withHandling = await hasHandlingCol();
+    const withActive =
+      (await query("SELECT COL_LENGTH('machine_config','is_active') AS c"))[0].c != null;
+    const rows = await query(
+      `SELECT m.id, m.model, m.flow_index, m.step_index, m.alternative_index, m.machine,
+              m.cycle_time, m.setup_time
+              ${withHandling ? ', m.handling_time' : ''}
+              ${withActive ? ', m.is_active' : ''},
+              r.step_name
+         FROM machine_config m
+         OUTER APPLY (SELECT TOP 1 rc.step_name FROM routing_config rc
+                       WHERE rc.model = m.model AND rc.flow_index = m.flow_index
+                         AND rc.step_index = m.step_index
+                       ORDER BY rc.id) r
+        ORDER BY m.model, m.flow_index, m.step_index, m.alternative_index, m.id`
+    );
+    const units = await loadMachineUnits(); // ทะเบียนเครื่องจักร — {} = keyword เดิม
+    res.json({
+      has_handling: withHandling,
+      rows: rows.map((r) => ({
+        ...r,
+        handling_time: withHandling ? r.handling_time ?? 0 : 0,
+        is_active: withActive ? r.is_active !== false && r.is_active !== 0 : true,
+        step_name: r.step_name ?? null,
+        is_day_unit: isDayUnitStep(r.step_name || '', r.machine || '', DAY_UNIT_KEYWORDS, units),
+      })),
+    });
+  } catch (err) {
+    sendError(req, res, err);
+  }
+});
+
+// ================================================================
+// PUT /api/routing_review/times — แก้เวลา (CT / setup / handling) หลายแถว ข้ามหลาย model
+// แก้ได้เฉพาะช่องเวลา — เหตุผลอยู่ที่หัว utils/routingTimes.js · ทั้งชุดอยู่ใน transaction เดียว
+// ================================================================
+router.put('/routing_review/times', verifyToken, writeRoles, markEditOnSuccess, async (req, res) => {
+  try {
+    const { rows, error } = parseTimeEdits(req.body);
+    if (error) return res.status(400).json({ message: error });
+
+    const wantsHandling = rows.some((r) => r.handling_time !== undefined);
+    if (wantsHandling && !(await hasHandlingCol())) {
+      return res.status(503).json({
+        message:
+          'ยังไม่ได้เพิ่มคอลัมน์ machine_config.handling_time ในฐานข้อมูล (คำสั่ง DDL อยู่ใน CHANGELOG.md) — '
+          + 'การแก้ช่อง "เวลาหยิบจับ" จึงยังบันทึกไม่ได้ ช่องอื่นแก้ได้ตามปกติ',
+      });
+    }
+
+    // ทุก id ต้องยังอยู่จริง — หน้าที่เปิดค้างไว้ระหว่างมีคน import ทับ model นั้นจะมี id เก่า
+    const found = new Set();
+    for (let i = 0; i < rows.length; i += 1000) {
+      const p = {};
+      const inc = rows.slice(i, i + 1000).map((r, k) => { p[`i${k}`] = r.id; return `@i${k}`; }).join(',');
+      for (const r of await query(`SELECT id FROM machine_config WHERE id IN (${inc})`, p)) found.add(r.id);
+    }
+    const missing = rows.filter((r) => !found.has(r.id)).length;
+    if (missing > 0) {
+      return res.status(409).json({
+        message: `มี ${missing} แถวที่ไม่อยู่ในฐานข้อมูลแล้ว (routing ถูกแก้/นำเข้าทับจากที่อื่นระหว่างที่เปิดหน้าค้างไว้) — กดโหลดใหม่แล้วลองอีกครั้ง`,
+      });
+    }
+
+    await transaction(async (t) => {
+      for (const r of rows) {
+        const sets = [];
+        const params = { id: r.id };
+        for (const f of ['cycle_time', 'setup_time', 'handling_time']) {
+          if (r[f] !== undefined) {
+            sets.push(`${f} = @${f}`);
+            params[f] = r[f];
+          }
+        }
+        await t.query(`UPDATE machine_config SET ${sets.join(', ')} WHERE id = @id`, params);
+      }
+    });
+    res.json({ message: `✅ บันทึกเวลา ${rows.length} แถวแล้ว`, updated: rows.length });
   } catch (err) {
     sendError(req, res, err);
   }

@@ -134,7 +134,7 @@ const ShopFloorPage = () => {
 
   // ===== บันทึก / แก้ไข / ลบ / force-close =====
   const handleNumpadSubmit = useCallback(
-    async (ok, ng, ngMode, isForceClosed, closeReason) => {
+    async (ok, ng, ngMode, isForceClosed, closeReason, actualMachine) => {
       const { stepData, editRecord } = numpadCtx;
       setNumpadCtx(null);
       try {
@@ -151,7 +151,8 @@ const ShopFloorPage = () => {
               employee: empCode,
               batch: batchId,
               process_step: stepData.processStep,
-              machine: stepData.machine,
+              // เครื่องที่หน้างานยืนยันว่ารันจริง (NumpadDialog) — ไม่ได้เลือก = เครื่องตามแผน
+              machine: actualMachine || stepData.machine,
               qty_ok: ok,
               qty_ng: ng,
               mode_ng: ngMode,
@@ -167,7 +168,7 @@ const ShopFloorPage = () => {
             body: JSON.stringify({
               batch: batchId,
               step: stepData.processStep,
-              machine: stepData.machine,
+              machine: actualMachine || stepData.machine,
               reason: closeReason,
               employee: empCode, // FIX: ส่งรหัสพนักงานให้ backend บันทึก closed_by
             }),
@@ -453,6 +454,8 @@ const ShopFloorPage = () => {
         show={!!numpadCtx}
         stepName={numpadCtx?.stepData?.processStep ?? ''}
         machine={numpadCtx?.stepData?.machine ?? ''}
+        machineOptions={numpadCtx?.stepData?.machineOptions ?? []}
+        pinnedMachine={numpadCtx?.stepData?.pinnedMachine ?? null}
         cap={numpadCtx?.cap ?? 0}
         editRecord={numpadCtx?.editRecord ?? null}
         onSubmit={handleNumpadSubmit}

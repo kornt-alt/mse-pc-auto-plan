@@ -11,6 +11,7 @@ const KIND_META = {
   RUN: { label: 'Run', chip: 'chip-info' },
   REPLAN: { label: 'Replan', chip: 'chip-info' },
   ROLLBACK: { label: 'ย้อนกลับ', chip: 'chip-warn' },
+  AUTO: { label: 'Replan อัตโนมัติ', chip: 'chip-info' },
 };
 
 const fmtWhen = (v) => (v ? String(v).replace('T', ' ').slice(0, 16) : '-');

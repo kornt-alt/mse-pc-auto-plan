@@ -62,6 +62,11 @@ const env = {
   // ดูเหตุผลเต็มใน utils/recordAccess.js
   STRICT_RECORD_OWNERSHIP: process.env.STRICT_RECORD_OWNERSHIP !== 'false',
 
+  // Replan อัตโนมัติต้นกะ (services/autoReplanJob.js) — รันเมื่อมียอดผลิตใหม่หลังแผนล่าสุด
+  // ตั้ง AUTO_REPLAN_ENABLED=false เพื่อปิด · AUTO_REPLAN_TIMES = เวลาต้นกะ (เวลาไทย) คั่นด้วย comma
+  AUTO_REPLAN_ENABLED: process.env.AUTO_REPLAN_ENABLED !== 'false',
+  AUTO_REPLAN_TIMES: process.env.AUTO_REPLAN_TIMES || '07:00,19:00',
+
   // origin ที่อนุญาตให้เรียก API ข้ามโดเมน คั่นด้วยคอมมา (เช่น http://localhost:3000)
   // **เว้นว่าง = ไม่ส่ง CORS header เลย** ซึ่งถูกต้องสำหรับ production เพราะหน้าเว็บกับ API
   // อยู่ origin เดียวกันผ่าน IIS อยู่แล้ว — ต้องตั้งเฉพาะตอน dev ที่ npm start อยู่คนละพอร์ต

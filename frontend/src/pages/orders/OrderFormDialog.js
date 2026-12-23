@@ -4,6 +4,7 @@ import { apiCall } from '../../api/client';
 import {
   estimateFlow, estimateFlowTotal, formatDays, diffDays, ownMachinesOf, withStepMachines,
 } from './wipEstimate';
+import { uniquePinSteps, keepValidPins } from './stepPins';
 
 const pad2 = (n) => String(n).padStart(2, '0');
 // orders.step_machines — key = ชื่อ step แบบ trim+upper (ตรงกับ backend/utils/stepMachines.js + engine)
@@ -104,7 +105,11 @@ const OrderFormDialog = ({ show, onHide, order, maxPriority, onSaved, onError })
           const k = stepKeyOf(st.step_name);
           if (saved[k] && ownMachinesOf(st).includes(saved[k])) pins[k] = saved[k];
         }
-        setStepMachines(pins);
+        // order ที่ไม่ได้ล็อกเส้นทาง: pin ใช้กับทุก flow → ตรวจกับรายชื่อ step ไม่ซ้ำข้าม flow
+        const presetLocked =
+          (presetOrder.wip_flow_index ?? 0) > 0 || (presetOrder.wip_start_step_index ?? 0) > 0 ||
+          presetOrder.flow_locked === true || Number(presetOrder.flow_locked) === 1;
+        setStepMachines(presetLocked ? pins : keepValidPins(parsePins(presetOrder.step_machines), uniquePinSteps(steps)));
       }
     } catch (err) {
       onError && onError(err.message);
@@ -197,6 +202,10 @@ const OrderFormDialog = ({ show, onHide, order, maxPriority, onSaved, onError })
     return out;
   }, [stepMachines, pinSteps]);
   const pinCount = Object.keys(activePins).length;
+  // ไม่ติ๊ก WIP: ล็อกเครื่องราย step ได้เหมือนกัน (engine ใช้ทุก flow ที่มี step ชื่อนั้น — 2026-12-22)
+  const unlockedRows = useMemo(() => uniquePinSteps(modelSteps), [modelSteps]);
+  const unlockedPins = useMemo(() => keepValidPins(stepMachines, unlockedRows), [stepMachines, unlockedRows]);
+  const unlockedPinCount = Object.keys(unlockedPins).length;
   const setPin = (stepName, mac) =>
     setStepMachines((prev) => {
       const next = { ...prev };
@@ -288,7 +297,7 @@ const OrderFormDialog = ({ show, onHide, order, maxPriority, onSaved, onError })
       // ขั้นตอนแรก: wip_machine = เครื่องของขั้นตอนแรกที่ล็อก (แถวแรกของตาราง, ว่าง = ให้ระบบเลือก)
       wip_machine: !isWip ? null : isManualStart ? firstPin || null : wipMachine || null,
       // เครื่องที่ล็อกเองรายขั้นตอน — {} = ไม่ล็อก (backend เก็บเป็น NULL)
-      step_machines: isWip ? activePins : {},
+      step_machines: isWip ? activePins : unlockedPins,
       wip_finish_date: isWip && !isManualStart ? form.wip_finish_date : null,
       flow_locked: isWip ? 1 : 0,
     };
@@ -456,9 +465,53 @@ const OrderFormDialog = ({ show, onHide, order, maxPriority, onSaved, onError })
           </div>
           <hr className="mt-1" />
           {!isWip ? (
-            <p className="text-muted text-center my-3">
-              ปิดใช้งาน WIP (ระบบจะเริ่มวางแผนจากขั้นตอนแรกสุด)
-            </p>
+            <>
+              <p className="text-muted text-center my-3">
+                ปิดใช้งาน WIP (ระบบจะเริ่มวางแผนจากขั้นตอนแรกสุด)
+              </p>
+              {unlockedRows.length > 0 && (
+                <div className="mt-2">
+                  <div className="fw-bold small mb-1">
+                    เครื่องที่ใช้แต่ละขั้นตอน{' '}
+                    <span className="text-muted fw-normal">(ไม่บังคับ — ว่าง = ให้ระบบเลือก)</span>
+                  </div>
+                  <Table size="sm" bordered className="align-middle mb-1">
+                    <thead className="table-light">
+                      <tr>
+                        <th>ขั้นตอน</th>
+                        <th style={{ width: '45%' }}>เครื่อง</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {unlockedRows.filter((r) => r.machines.length > 1 || unlockedPins[r.key]).map((r) => (
+                        <tr key={r.key}>
+                          <td>{r.step_name}</td>
+                          <td>
+                            <Form.Select
+                              size="sm"
+                              aria-label={`เครื่องของขั้นตอน ${r.step_name}`}
+                              value={unlockedPins[r.key] || ''}
+                              onChange={(e) => setPin(r.step_name, e.target.value)}
+                            >
+                              <option value="">-- ให้ระบบเลือก -- ({r.machines.length} เครื่อง)</option>
+                              {r.machines.map((m) => (
+                                <option key={m} value={m}>{m}</option>
+                              ))}
+                            </Form.Select>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                  <div className="text-muted small">
+                    <i className="bi bi-pin-angle me-1" aria-hidden="true" />
+                    {unlockedPinCount > 0
+                      ? `ล็อกเครื่อง ${unlockedPinCount} ขั้นตอน — ใช้กับทุกเส้นทางที่มีเครื่องนั้น · หน้างานเลือกเครื่องอื่นต้องยืนยันซ้ำ`
+                      : 'แสดงเฉพาะขั้นตอนที่มีหลายเครื่อง — ยังไม่ได้ล็อก engine เลือกเอง'}
+                  </div>
+                </div>
+              )}
+            </>
           ) : modelSteps.length === 0 ? (
             <Alert variant="warning" className="py-2">
               กำลังโหลดข้อมูล หรือ กดปุ่มค้นหาเพื่อโหลดข้อมูล Model ก่อน

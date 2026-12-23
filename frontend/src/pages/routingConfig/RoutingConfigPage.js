@@ -190,6 +190,16 @@ const RoutingConfigPage = () => {
     }
   }, [showToast, pushRecent]);
 
+  // ลิงก์จากหน้า "ตรวจ CT ข้ามรุ่น" (/routing-config?model=XXX) — เปิดรุ่นนั้นให้ทันทีครั้งเดียวตอนเข้าหน้า
+  useEffect(() => {
+    const m = new URLSearchParams(window.location.search).get('model');
+    if (m) {
+      setSearchInput(m);
+      runSearch(m);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // ===== autocomplete: /routing/search-master (LIKE model หรือ description) =====
   // ⚠️ endpoint นั้นคืนเฉพาะ model ที่ **มี** routing อยู่แล้ว ซึ่งตัด model ที่คนอยากมาสร้าง routing
   // ให้ทิ้งพอดี — จึงเอา missingModels (โหลดไว้แล้ว) มาผสมฝั่ง client แล้วติดป้ายให้

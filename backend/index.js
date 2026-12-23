@@ -6,6 +6,7 @@ const fs = require('fs');
 const { getPool } = require('./db/pool');
 const { reportSchema } = require('./db/schemaCheck');
 const { loadTimestamps } = require('./state/timestamps');
+const { createAutoReplanJob, parseTimes } = require('./services/autoReplanJob');
 const { activityLogger } = require('./middleware/activityLog');
 const { errorHandler, notFoundApi } = require('./middleware/errorHandler');
 
@@ -53,6 +54,7 @@ app.use('/api/visualization', require('./routes/visualization'));
 app.use('/api', require('./routes/routingConfig')); // /routing_machine_config, /routing_config/*, /machine_config/*, /routing/*
 app.use('/api', require('./routes/alerts')); // /alert/*
 app.use('/api', require('./routes/jig')); // /jig, /jig/:jig_id, /jig/:jig_id/status
+app.use('/api', require('./routes/machineMaster')); // /machine-master, /machine-master/register-all
 app.use('/api', require('./routes/issueDateMaster')); // /issue-date-master, /issue-date-master/:model
 // ⚠️ ไม่มี route สำหรับ Hana (SAP COOIS) ที่นี่โดยตั้งใจ — เครื่องนี้อยู่ใน DMZ ไม่มีเส้นทางไป plb044
 //    มีแต่ network ของเครื่อง client ที่ถึง การ์ดหน้า Import จึงยิงจาก browser เอง
@@ -91,6 +93,9 @@ getPool()
         'WARNING: SMTP ไม่ครบใน .env (SMTP_HOST/SMTP_USER/SMTP_PASS) — อีเมลแจ้งเตือน missing routing จะใช้ไม่ได้'
       );
     }
+    // Replan อัตโนมัติต้นกะ — หลัง loadTimestamps เพราะใช้ last_plan ตัดสินว่า "มียอดใหม่" ไหม
+    if (env.AUTO_REPLAN_ENABLED) createAutoReplanJob({ times: parseTimes(env.AUTO_REPLAN_TIMES) }).start();
+
     app.listen(env.PORT, () => {
       console.log(`MSE Auto Plan server running on port ${env.PORT}`);
     });

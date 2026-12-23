@@ -17,6 +17,7 @@ const { PLAN_RUN_KEEP } = require('../config/constants');
 const { buildLatestPayload } = require('../utils/latestPayload');
 const { toRunSummary, compareRunToOpenOrders } = require('../utils/planRuns');
 const planRuns = require('../services/planRunService');
+const { finalizeReplan } = require('../services/replanService');
 
 const router = express.Router();
 
@@ -137,31 +138,8 @@ router.post('/replan', verifyToken, writeRoles, async (req, res) => {
     });
     const totalPlanMap = result.total_plan_map || {};
 
-    // api.py L393-426: ล้างป้าย ❓ ทุก order (ไม่ลบ) -> ประทับใหม่ (PACK แตก original_batches) -> ปลดป้าย New
-    if (!isSimulation) {
-      await transaction(async (t) => {
-        await t.query('UPDATE orders SET is_missing_routing = 0 WHERE is_deleted = 0');
-        for (const [packedBatchId, planInfo] of Object.entries(totalPlanMap)) {
-          if (planInfo.is_missing_routing !== true) continue;
-          const originalBatches = planInfo.original_batches || [];
-          if (originalBatches.length === 0) {
-            await t.query('UPDATE orders SET is_missing_routing = 1 WHERE batch = @batch', {
-              batch: packedBatchId,
-            });
-          } else {
-            for (const orig of originalBatches) {
-              const realBatchId = orig && orig.batch;
-              if (realBatchId) {
-                await t.query('UPDATE orders SET is_missing_routing = 1 WHERE batch = @batch', {
-                  batch: realBatchId,
-                });
-              }
-            }
-          }
-        }
-        await t.query('UPDATE orders SET is_new = 0 WHERE is_new = 1');
-      });
-    }
+    // api.py L393-426 — ล้าง/ประทับป้าย ❓ + ปลดป้าย New (services/replanService.js ใช้ร่วมกับ auto replan)
+    if (!isSimulation) await finalizeReplan(totalPlanMap);
 
     // สรุปว่าแผนที่บันทึกไปเปลี่ยนอะไร → activity_log (middleware/activityLog อ่านจาก res.locals)
     // diff เดิมเห็นได้เฉพาะตอนกดยืนยันในไดอะล็อก คนที่ไม่ได้อยู่ตรงนั้นไม่มีทางรู้ว่าแผนขยับเพราะอะไร

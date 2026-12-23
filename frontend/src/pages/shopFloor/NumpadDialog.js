@@ -13,7 +13,18 @@ const CLOSE_REASONS = [
 const KEYS = ['7', '8', '9', '4', '5', '6', '1', '2', '3', 'C', '0', 'DEL'];
 
 // cap = ยอดสูงสุดที่ใส่ได้ครั้งนี้ (parent คำนวณจาก waterfall + ยอดเดิมตอน edit แล้ว)
-const NumpadDialog = ({ show, stepName, machine, cap, editRecord, onSubmit, onHide }) => {
+// machineOptions = เครื่องทางเลือกของ step นี้ (GET /production/tracking) — มีมากกว่า 1 ตัว = ให้หน้างาน
+//   ยืนยัน/เลือกเครื่องที่รันจริงก่อนบันทึก (2026-12-22) ยอดจะถูกจดเข้าเครื่องที่เลือก แล้วแผนรอบถัดไป
+//   ให้ batch อยู่เครื่องนั้นต่อเอง (engine HYBRID ใช้เครื่องจากยอดจริง)
+// pinnedMachine = เครื่องที่ PC ล็อกไว้ (orders.step_machines) — เลือกเครื่องอื่นได้แต่ต้องยืนยันซ้ำ
+// ตอนแก้ยอดเดิม (editRecord) ไม่มีตัวเลือก — record เดิมคงเครื่องเดิม
+const NumpadDialog = ({
+  show, stepName, machine, machineOptions = [], pinnedMachine = null, cap, editRecord, onSubmit, onHide,
+}) => {
+  const options = machineOptions.includes(machine) || !machine ? machineOptions : [machine, ...machineOptions];
+  const canChoose = !editRecord && options.length > 1;
+  const [chosen, setChosen] = useState(machine);
+  const [pinConfirm, setPinConfirm] = useState(false);
   const [okStr, setOkStr] = useState('0');
   const [ngStr, setNgStr] = useState('0');
   const [activeField, setActiveField] = useState('ok');
@@ -31,7 +42,9 @@ const NumpadDialog = ({ show, stepName, machine, cap, editRecord, onSubmit, onHi
     setForceClose(false);
     setCloseReason('');
     setAlertMsg('');
-  }, [show, editRecord]);
+    setChosen(machine);
+    setPinConfirm(false);
+  }, [show, editRecord, machine]);
 
   const onKeyPress = (k) => {
     const [val, setVal] = activeField === 'ok' ? [okStr, setOkStr] : [ngStr, setNgStr];
@@ -62,7 +75,13 @@ const NumpadDialog = ({ show, stepName, machine, cap, editRecord, onSubmit, onHi
       setAlertMsg("กรุณาระบุ 'เหตุผลที่ยอดไม่ครบ' ด้วยครับ!");
       return;
     }
-    onSubmit(ok, ng, ng > 0 ? ngMode : null, forceClose, closeReason);
+    // PC ล็อกเครื่องไว้แต่หน้างานเลือกเครื่องอื่น — ถามซ้ำก่อน
+    if (canChoose && pinnedMachine && chosen !== pinnedMachine && !pinConfirm) {
+      setPinConfirm(true);
+      return;
+    }
+    setPinConfirm(false);
+    onSubmit(ok, ng, ng > 0 ? ngMode : null, forceClose, closeReason, canChoose ? chosen : machine);
   };
 
   const fieldStyle = (field, color) => ({
@@ -81,10 +100,44 @@ const NumpadDialog = ({ show, stepName, machine, cap, editRecord, onSubmit, onHi
     <Modal show={show} onHide={onHide} backdrop="static" keyboard={false} centered>
       <Modal.Header>
         <Modal.Title style={{ fontSize: '1.05rem' }}>
-          บันทึกยอดผลิต: {stepName} ({machine})
+          บันทึกยอดผลิต: {stepName} ({canChoose ? chosen : machine})
         </Modal.Title>
       </Modal.Header>
       <Modal.Body>
+        {canChoose && (
+          <div className="border rounded p-2 mb-3">
+            <div className="small fw-bold mb-1">
+              <i className="bi bi-cpu me-1" aria-hidden="true" />
+              แผนให้รันที่ <span className="text-mse">{machine}</span> — รันที่เครื่องนี้ไหม?
+              {pinnedMachine && (
+                <span className="badge bg-secondary ms-2">
+                  <i className="bi bi-pin-angle-fill me-1" aria-hidden="true" />
+                  PC ล็อกไว้ที่ {pinnedMachine}
+                </span>
+              )}
+            </div>
+            <div className="d-flex flex-wrap gap-2" role="group" aria-label="เครื่องที่รันจริง">
+              {options.map((m) => (
+                <Button
+                  key={m}
+                  className="touch-target"
+                  variant={chosen === m ? 'primary' : 'outline-primary'}
+                  aria-pressed={chosen === m}
+                  onClick={() => setChosen(m)}
+                >
+                  {m}
+                  {m === machine && <span className="small ms-1">(แผน)</span>}
+                </Button>
+              ))}
+            </div>
+            {chosen !== machine && (
+              <div className="small text-danger mt-1">
+                ยอดจะถูกบันทึกที่ {chosen} และแผนรอบถัดไปจะให้ batch นี้อยู่ที่ {chosen} ต่อ
+              </div>
+            )}
+          </div>
+        )}
+
         <Alert variant="warning" className="py-2 small">
           <i className="bi bi-exclamation-triangle-fill me-1" aria-hidden="true" />
           ยอดที่บันทึกได้สูงสุดครั้งนี้: {cap} ชิ้น
@@ -164,6 +217,21 @@ const NumpadDialog = ({ show, stepName, machine, cap, editRecord, onSubmit, onHi
           บันทึกข้อมูล
         </Button>
       </Modal.Footer>
+
+      {/* ยืนยันซ้ำเมื่อเลือกเครื่องที่ไม่ใช่เครื่องที่ PC ล็อกไว้ */}
+      <Modal show={pinConfirm} onHide={() => setPinConfirm(false)} centered backdrop="static">
+        <Modal.Header>
+          <Modal.Title style={{ fontSize: '1rem' }}>เครื่องไม่ตรงกับที่ PC ล็อกไว้</Modal.Title>
+        </Modal.Header>
+        <Modal.Body>
+          PC ล็อก step นี้ไว้ที่ <strong>{pinnedMachine}</strong> แต่คุณเลือก <strong>{chosen}</strong>
+          {' '}— ยืนยันว่ารันที่ {chosen} จริง?
+        </Modal.Body>
+        <Modal.Footer>
+          <Button variant="secondary" onClick={() => setPinConfirm(false)}>กลับไปแก้</Button>
+          <Button variant="danger" onClick={handleSave}>ยืนยัน บันทึกที่ {chosen}</Button>
+        </Modal.Footer>
+      </Modal>
 
       {/* AlertDialog "แจ้งเตือน" ซ้อนบน numpad (ตามเดิม) */}
       <Modal show={!!alertMsg} onHide={() => setAlertMsg('')} centered backdrop="static">

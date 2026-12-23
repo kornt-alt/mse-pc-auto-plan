@@ -101,7 +101,8 @@ class OrderManager {
       // เครื่องของขั้นตอนแรกที่ผู้ใช้ล็อก (WIP_Machine) ต้องอยู่ใน key ด้วย — ล็อกคนละเครื่อง = คนละถุง
       if (o.WIP_FlowLocked && stepKey <= 0) flowKey = `LOCK${o.WIP_FlowIndex ?? 0}@${o.WIP_Machine || ''}`;
       // ล็อกเครื่องรายขั้นตอนต่างกัน = คนละถุง (PACK ใช้ config ของใบแรกทั้งถุง) · ไม่ล็อก = key เดิมทุกตัวอักษร
-      if (o.WIP_FlowLocked && o.WIP_StepMachines) {
+      // ใช้กับทุก order ตั้งแต่ 2026-12-22 (เดิมเฉพาะ order ที่ล็อกเส้นทาง)
+      if (o.WIP_StepMachines) {
         const pins = o.WIP_StepMachines;
         flowKey = `${flowKey}#PIN:${JSON.stringify(Object.keys(pins).sort().map((k) => [k, pins[k]]))}`;
       }

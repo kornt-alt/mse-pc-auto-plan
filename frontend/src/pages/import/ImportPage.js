@@ -72,7 +72,7 @@ const PREVIEW_FIELDS = [
   { key: 'same_batch_conflict', label: '⚠ batch ซ้ำในไฟล์ (ค่าต่างกัน)', color: 'text-danger', onlyIfPositive: true },
 ];
 
-const ImportPreviewSummary = ({ preview }) => {
+export const ImportPreviewSummary = ({ preview }) => {
   if (!preview) return null;
   const isReplace = preview.mode === 'replace';
   const isReplaceModels = preview.mode === 'replace_models';
@@ -90,6 +90,14 @@ const ImportPreviewSummary = ({ preview }) => {
         <div className="alert alert-warning py-2 mb-3" role="alert">
           <i className="bi bi-exclamation-triangle-fill me-2" aria-hidden="true" />
           จะลบข้อมูลเดิม <strong>{preview.delete_existing ?? 0} แถว</strong> (เฉพาะ {preview.models_affected ?? 0} Model ที่พบในไฟล์) แล้วใส่ข้อมูลอัปเดต <strong>{preview.to_insert ?? 0} แถว</strong>
+        </div>
+      )}
+      {preview.unregistered_machines?.length > 0 && (
+        <div className="alert alert-warning py-2 mb-3" role="alert">
+          <i className="bi bi-cpu me-2" aria-hidden="true" />
+          เครื่องที่ยังไม่อยู่ในทะเบียนเครื่องจักร {preview.unregistered_machines.length} เครื่อง:{' '}
+          <strong>{preview.unregistered_machines.join(', ')}</strong> — หน่วยวัน/นาทีจะตาม keyword ใน .env
+          จนกว่าจะลงทะเบียนที่หน้า Machine Master
         </div>
       )}
       <Table size="sm" borderless className="mb-0">

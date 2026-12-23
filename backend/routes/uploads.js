@@ -25,6 +25,9 @@ const { normalizeRowDates, invalidDateMessage } = require('../utils/importDates'
 const { MAX_FILE_SIZE } = require('../utils/attachments');
 const { cleanRefreshRows, cleanBatchList } = require('../utils/orderRefresh');
 
+const { loadMachineUnits } = require('../services/machineUnitService');
+const { machineUnitOf } = require('../scheduler/dayUnit');
+
 const router = express.Router();
 const writeRoles = requireRole('ADMIN', 'PLANNER');
 
@@ -116,9 +119,14 @@ const maxIdOf = async (t, table) =>
 //   beforeDelete(t, { mode, models }) — ล้างตารางลูกก่อน เพราะ replace_models ต้องหา id
 //                                        จาก machine_config ที่กำลังจะถูกลบ
 //   afterInsert(t, ids, rows)         — ids เรียงตามลำดับที่แทรก ตรงกับ rows ทีละตัว
+//   unregistered — ชื่อเครื่องที่ยังไม่อยู่ในทะเบียนเครื่องจักร (เฉพาะ machine_config) → เตือนใน preview + ข้อความ
 const writeConfigTable = async (req, res, {
-  table, columns, parsed, label, beforeDelete, afterInsert,
+  table, columns, parsed, label, beforeDelete, afterInsert, unregistered = [],
 }) => {
+  const warn = unregistered.length
+    ? ` · ⚠️ เครื่องที่ยังไม่อยู่ในทะเบียนเครื่องจักร ${unregistered.length} เครื่อง: ${unregistered.slice(0, 10).join(', ')}${unregistered.length > 10 ? ' …' : ''} (หน่วยตาม keyword ใน .env)`
+    : '';
+  const extra = unregistered.length ? { unregistered_machines: unregistered } : {};
   const mode = getMode(req, 'replace_all');
   const { rows, removed } = dedupeExact(parsed);
 
@@ -140,6 +148,7 @@ const writeConfigTable = async (req, res, {
           duplicates_in_file: removed,
           models_affected: models.length,
           delete_existing: deleteExisting,
+          ...extra,
         },
       });
     }
@@ -155,7 +164,7 @@ const writeConfigTable = async (req, res, {
       if (afterInsert) await afterInsert(t, await insertedIds(t, table, before), rows);
     });
     timestamps.markEdit();
-    return res.json({ message: `✅ ${label} (เฉพาะ ${models.length} model): ${rows.length} records` });
+    return res.json({ message: `✅ ${label} (เฉพาะ ${models.length} model): ${rows.length} records${warn}` });
   }
 
   // replace_all (default) — ล้างทั้งตารางแล้วใส่ใหม่
@@ -168,6 +177,7 @@ const writeConfigTable = async (req, res, {
         to_insert: rows.length,
         duplicates_in_file: removed,
         delete_existing: existing[0]?.n ?? 0,
+        ...extra,
       },
     });
   }
@@ -179,7 +189,7 @@ const writeConfigTable = async (req, res, {
     if (afterInsert) await afterInsert(t, await insertedIds(t, table, before), rows);
   });
   timestamps.markEdit();
-  return res.json({ message: `✅ ${label} Updated: ${rows.length} records` });
+  return res.json({ message: `✅ ${label} Updated: ${rows.length} records${warn}` });
 };
 
 // orders.component_material / _desc (Mat'l No./Name จาก Hana) มาจาก DDL รันมือ — สองคอลัมน์มาคู่กัน เช็คตัวเดียว
@@ -584,10 +594,18 @@ router.post('/upload/machines', verifyToken, writeRoles, uploadSingle, async (re
       });
     }
 
+    // ทะเบียนเครื่องจักร: เตือนชื่อเครื่องใหม่ที่ยังไม่ลงทะเบียน — เฉพาะเมื่อทะเบียนมีแถวแล้ว
+    // (ทะเบียนว่าง/ไม่มีตาราง = ทุกเครื่องเป็น "ใหม่" เตือนไปก็ไม่มีความหมาย)
+    const units = await loadMachineUnits();
+    const unregistered = Object.keys(units).length
+      ? [...new Set(parsed.map((r) => r[columns.indexOf('machine')]).filter(Boolean))].filter((m) => !machineUnitOf(m, units)).sort()
+      : [];
+
     await writeConfigTable(req, res, {
       table: 'machine_config',
       columns,
       parsed,
+      unregistered,
       label: 'Machine Config',
       beforeDelete: hasJigTable ? clearExtraJigs : undefined,
       afterInsert: hasJigTable ? writeExtraJigsAt(extrasIdx) : undefined,

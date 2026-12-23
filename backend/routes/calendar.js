@@ -11,6 +11,9 @@ const { normalizeCells, cellKey, dateRange, splitByExisting } = require('../util
 const { dateOnly } = require('../utils/dates');
 const { markEditOnSuccess } = require('../middleware/markEdit');
 
+const { loadMachineUnits } = require('../services/machineUnitService');
+const { machineUnitOf } = require('../scheduler/dayUnit');
+
 const router = express.Router();
 const readRoles = requireRole('ADMIN', 'PLANNER', 'MFG');
 const writeRoles = requireRole('ADMIN', 'PLANNER');
@@ -127,7 +130,13 @@ router.post('/calendar/generate', verifyToken, writeRoles, markEditOnSuccess, as
 
     // ห้าม hardcode machine list — ดึงจาก machine_config เสมอ
     const machineRows = await query('SELECT DISTINCT machine FROM machine_config');
-    const machineList = machineRows.map((m) => m.machine).filter(Boolean);
+    // ทะเบียนเครื่องจักร (2026-12-22): เครื่องที่ลงทะเบียนเป็น DAY ไม่ใช้ปฏิทิน (engine คิดเป็น lead time)
+    // → ไม่สร้างแถวให้ · ไม่ลบแถวเดิม · ไม่มีตาราง/ไม่มีแถว = สร้างทุกเครื่องเหมือนเดิม
+    const machineUnits = await loadMachineUnits();
+    const machineList = machineRows
+      .map((m) => m.machine)
+      .filter(Boolean)
+      .filter((m) => machineUnitOf(m, machineUnits) !== 'DAY');
     if (machineList.length === 0) {
       return res.json({ message: 'No machines found in database', created_records: 0 });
     }

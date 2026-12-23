@@ -45,7 +45,7 @@ const {
   getFactoryDate,
   getElapsedMinutes,
 } = require('../utils/dates');
-const { isDayUnitMachine } = require('./dayUnit');
+const { isDayUnitMachine, isDayUnitStep } = require('./dayUnit');
 const { isBlockedOn, isAnyJigBlocked } = require('./jigBlocks');
 const { pickFlowByActuals } = require('./flowPick');
 
@@ -129,6 +129,7 @@ class SchedulerEngine {
     // jig ที่ใช้ไม่ได้เป็นช่วงวัน (พัง/ส่งซ่อม) — {} = ไม่มีอะไรถูกบล็อก = พฤติกรรมเดิมทุกบิต
     // parity fixtures ไม่มี jig_master จึงไม่ต้อง rebaseline (กติกาเดียวกับ material_arrived)
     this.jigBlocks = {};
+    this.machineUnits = {};
 
     const s = settings || {};
     this.ENABLE_HEAT_DEEP_PLAN = s.enable_heat_deep_plan != null ? Boolean(s.enable_heat_deep_plan) : ENABLE_HEAT_DEEP_PLAN;
@@ -151,8 +152,14 @@ class SchedulerEngine {
   }
 
   // is_day_unit_machine (L286-292) — delegate ไป pure helper (scheduler/dayUnit.js)
+  // machine_master (2026-12-22): this.machineUnits จาก run() — ว่าง = keyword เดิม
   isDayUnitMachine(machineName) {
-    return isDayUnitMachine(machineName, this.DAY_UNIT_KEYWORDS);
+    return isDayUnitMachine(machineName, this.DAY_UNIT_KEYWORDS, this.machineUnits);
+  }
+
+  // ระดับ step: HEAT || (ทะเบียน ? DAY : kw(machine) || kw(step)) — scheduler/dayUnit.js
+  isDayUnitStep(step, machine) {
+    return isDayUnitStep(step, machine, this.DAY_UNIT_KEYWORDS, this.machineUnits);
   }
 
   // jig ตัวนี้ถูกบล็อกในวันนั้นไหม — delegate ไป pure helper (scheduler/jigBlocks.js)
@@ -348,7 +355,7 @@ class SchedulerEngine {
         const isHeatOverride = String(step).toUpperCase().includes('HEAT');
 
         // day-unit / outsource (L422-450)
-        if (this.isDayUnitMachine(machine) || this.isDayUnitMachine(step) || isHeatOverride) {
+        if (this.isDayUnitStep(step, machine) || isHeatOverride) {
           const leadTimeDays = ct ? pyFloat(ct) : 0;
           const targetFinishDate = this.addDaysSafe(effectiveDueDate, -1);
 
@@ -701,7 +708,10 @@ class SchedulerEngine {
       }
       // เครื่องที่ผู้ใช้ล็อกรายขั้นตอน — ใช้เฉพาะ flow ที่ล็อกไว้ (step_machines ผูกกับเส้นทางนั้น)
       //   ตัดจากตัวเลือกเต็ม (fullOpts) — ทับล็อกอัตโนมัติจากยอดจริง/แผนเก่า (HYBRID) ที่ตัดเหลือเครื่องเดียวไปแล้ว
-      const pin = wip.stepMachinesFlow === flowIdx ? pinnedMachine(wip.stepMachines, step) : null;
+      const pin =
+        wip.stepMachinesFlow === null || wip.stepMachinesFlow === flowIdx
+          ? pinnedMachine(wip.stepMachines, step)
+          : null;
       if (pin && fullOpts.mOpts.includes(pin)) {
         ({ mOpts, cOpts, sOpts } = narrowToMachine(fullOpts.mOpts, fullOpts.cOpts, fullOpts.sOpts, pin));
       }
@@ -725,7 +735,7 @@ class SchedulerEngine {
         const isHeatOverride = String(step).toUpperCase().includes('HEAT');
 
         // day-unit / outsource forward (L672-697)
-        if (this.isDayUnitMachine(m) || this.isDayUnitMachine(step) || isHeatOverride) {
+        if (this.isDayUnitStep(step, m) || isHeatOverride) {
           const leadTimeDays = ct ? pyFloat(ct) : 0;
           const standardStart = this.addDaysSafe(prevD, 1);
 
@@ -1030,6 +1040,7 @@ class SchedulerEngine {
     closedStatuses = null,
     currentTime = null,
     jigBlocks = null,
+    machineUnits = null,
   ) {
     // FIX: Python fallback เป็น datetime.now() — เวอร์ชันนี้บังคับ inject เสมอ
     if (!currentTime) throw new Error('SchedulerEngine.run: currentTime is required');
@@ -1045,6 +1056,8 @@ class SchedulerEngine {
     this.closedStatuses = closedStatuses || {};
     // ไม่ส่งมา = ไม่มี jig ตัวไหนถูกบล็อก (parity fixtures เข้าทางนี้)
     this.jigBlocks = jigBlocks || {};
+    // ทะเบียนเครื่องจักร { MACHINE: 'DAY'|'MINUTE' } — ไม่ส่ง = keyword เดิม (parity fixtures เข้าทางนี้)
+    this.machineUnits = machineUnits || {};
 
     const factoryToday = getFactoryDate(currentTime);
     const elapsedMins = getElapsedMinutes(currentTime);
@@ -1220,8 +1233,9 @@ class SchedulerEngine {
             lockedFlow !== null && pyInt(pyFloat(order.WIP_StartStepIndex ?? 0)) <= 0
               ? order.WIP_Machine || null
               : null,
-            // เครื่องที่ล็อกรายขั้นตอน — backwardFlowKeys มีแค่ flow ที่ล็อกเมื่อ lockedFlow !== null
-            lockedFlow !== null ? order.WIP_StepMachines || null : null,
+            // เครื่องที่ล็อกรายขั้นตอน — ทุก order (ล็อกเส้นทางแล้ว backwardFlowKeys มีแค่ flow นั้นอยู่แล้ว)
+            //   เครื่องที่ไม่อยู่ในตัวเลือกของ flow นี้ → simulateBackwardFlow ไม่สนใจ pin
+            order.WIP_StepMachines || null,
           );
 
           if (!res.failed) {
@@ -1290,8 +1304,10 @@ class SchedulerEngine {
         // (WIP จริงใช้ช่องเดียวกันเป็น "เครื่องของขั้นตอนก่อนหน้า" ซึ่งมีความหมายเฉพาะ startStep > 0)
         firstMachine:
           order.WIP_FlowLocked === true && stepVal === 0 ? order.WIP_Machine || null : null,
-        // เครื่องที่ล็อกรายขั้นตอน (orders.step_machines) — มีผลเฉพาะเมื่อวางบน flow ที่ล็อกไว้
-        stepMachines: order.WIP_FlowLocked === true ? order.WIP_StepMachines || null : null,
+        // เครื่องที่ล็อกรายขั้นตอน (orders.step_machines) — ใช้กับทุก order (2026-12-22, Korn)
+        //   ล็อกเส้นทาง = มีผลเฉพาะ flow นั้น · ไม่ล็อก (stepMachinesFlow = null) = ทุก flow ที่มีเครื่องนั้น
+        //   ไม่มี pin = null = engine เลือกเองเหมือนเดิมทุก bit
+        stepMachines: order.WIP_StepMachines || null,
         stepMachinesFlow: order.WIP_FlowLocked === true ? pyInt(pyFloat(order.WIP_FlowIndex ?? 0)) : null,
       };
       // Mat'l: บังคับเริ่มหาคิวตาม effectiveReadyDate (fallback releaseDate/earliest) — L1183-1191

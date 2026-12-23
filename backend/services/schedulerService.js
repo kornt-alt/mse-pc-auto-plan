@@ -16,6 +16,7 @@ const { nowBangkok, toDateString } = require('../utils/dates');
 const { loadIssueDateContext, resolveIssueDate, hasIssueColumns } = require('./issueDateService');
 const { writeScheduleResults, writeOrderDates } = require('./planWriter');
 const { recordPlanRun } = require('./planRunService');
+const { loadMachineUnits } = require('./machineUnitService');
 
 // logic.py L13-52 + L117-126 + L150-213: โหลด input ทั้งหมดจาก DB
 async function loadInputs(isReplan) {
@@ -103,9 +104,12 @@ async function loadInputs(isReplan) {
   );
   const settings = settingsRows[0] || null;
 
+  // ทะเบียนเครื่องจักร (machine_master) — ไม่มีตาราง = {} = keyword ใน .env เหมือนเดิม
+  const machineUnits = await loadMachineUnits();
+
   return {
     routingRows, machineRows, jigRows, calendarRows, orderRows,
-    productMasterRows, productionRecords, statusRows, scheduleRows, settings,
+    productMasterRows, productionRecords, statusRows, scheduleRows, settings, machineUnits,
   };
 }
 
@@ -134,6 +138,7 @@ async function run(isReplan = false, options = {}) {
     planModeOverrides = {},
     jigOverrides = [],
     actor = null,
+    kind = null, // ชนิดใน plan_runs — null = ตาม isReplan ('AUTO' = Replan อัตโนมัติต้นกะ)
   } = options;
   const inputs = await loadInputs(isReplan);
 
@@ -229,6 +234,7 @@ async function run(isReplan = false, options = {}) {
   const engine = new SchedulerEngine(calendar, routing, fixedMachine, cycleTime, setupConfig, inputs.settings);
   const { mainPlan, totalPlanMap, failedSteps } = engine.run(
     safeOrders, existingPlan, actualsDict, actualMachines, closedDict, currentTime, jigBlockMap,
+    inputs.machineUnits || null,
   );
 
   // ---- post: sort + display + persist + report (L227-499) ----
@@ -320,7 +326,7 @@ async function run(isReplan = false, options = {}) {
   // อยู่หลัง capacityWarning/message เพราะรายงานต้องมีครบ · early return สองจุดข้างบนไม่มีแผนใหม่ จึงไม่บันทึก
   if (!isSimulation) {
     await recordPlanRun({
-      kind: isReplan ? 'REPLAN' : 'RUN',
+      kind: kind || (isReplan ? 'REPLAN' : 'RUN'),
       actor,
       message,
       totalPlannedSteps: cleanedData.length,

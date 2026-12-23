@@ -455,6 +455,26 @@ WHERE jig_id IS NOT NULL AND LTRIM(RTRIM(jig_id)) NOT IN ('', '-')`,
     ],
   },
   {
+    table: 'machine_master',
+    optional: true,
+    note: 'ทะเบียนเครื่องจักร: หน่วยของเครื่อง DAY (lead time วัน) | MINUTE (นาที/ชิ้น กิน capacity) — ไม่มีแถว = ใช้ keyword ใน .env',
+    createSql: `CREATE TABLE machine_master (
+  machine       NVARCHAR(100) NOT NULL PRIMARY KEY,
+  unit          NVARCHAR(10)  NOT NULL DEFAULT 'MINUTE',
+  machine_group NVARCHAR(100) NULL,
+  note          NVARCHAR(255) NULL,
+  updated_at    DATETIME2     NOT NULL DEFAULT SYSDATETIME(),
+  updated_by    NVARCHAR(100) NULL
+)`,
+    columns: [
+      { name: 'unit', definition: "NVARCHAR(10) NOT NULL DEFAULT 'MINUTE'" },
+      { name: 'machine_group', definition: 'NVARCHAR(100) NULL' },
+      { name: 'note', definition: 'NVARCHAR(255) NULL' },
+      { name: 'updated_at', definition: 'DATETIME2 NULL' },
+      { name: 'updated_by', definition: 'NVARCHAR(100) NULL' },
+    ],
+  },
+  {
     table: 'issue_date_master',
     optional: true,
     note: 'จำนวนวันทำงานล่วงหน้าที่ต้องปล่อยเอกสารต่อรุ่น — ไม่มีแถว = ใช้ค่า default 3 วัน',

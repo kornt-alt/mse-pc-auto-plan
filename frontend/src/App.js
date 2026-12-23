@@ -20,8 +20,10 @@ import DailyResultPage from './pages/dailyResult/DailyResultPage';
 import WipPage from './pages/wip/WipPage';
 import PlanActualPage from './pages/planActual/PlanActualPage';
 import RoutingConfigPage from './pages/routingConfig/RoutingConfigPage';
+import CtReviewPage from './pages/ctReview/CtReviewPage';
 import JigMasterPage from './pages/jig/JigMasterPage';
 import IssueDateMasterPage from './pages/issueDateMaster/IssueDateMasterPage';
+import MachineMasterPage from './pages/machineMaster/MachineMasterPage';
 import AlertSettingsPage from './pages/alertSettings/AlertSettingsPage';
 
 // เมนูตาม role (ตาม AppDrawer ของระบบเดิม)
@@ -54,6 +56,8 @@ const MENU = [
       // MFG ดูปฏิทินได้ (GET /calendar เปิดให้อยู่แล้ว) แต่แก้ไม่ได้ — หน้าเพจซ่อนปุ่มแก้เอง
       { path: '/calendar', label: 'Calendar', icon: 'bi-calendar-range', roles: ['ADMIN', 'PLANNER', 'MFG'] },
       { path: '/routing-config', label: 'Routing Config', icon: 'bi-signpost-split', roles: ['ADMIN', 'PLANNER', 'MFG'] },
+      { path: '/machine-master', label: 'Machine Master', icon: 'bi-cpu', roles: ['ADMIN', 'PLANNER', 'MFG'] },
+      { path: '/ct-review', label: 'ตรวจ CT ข้ามรุ่น', icon: 'bi-stopwatch', roles: ['ADMIN', 'PLANNER', 'MFG'] },
       { path: '/jig', label: 'Jig Master', icon: 'bi-tools', roles: ['ADMIN', 'PLANNER', 'MFG'] },
       { path: '/issue-date-master', label: 'Issue Date Master', icon: 'bi-file-earmark-text', roles: ['ADMIN', 'PLANNER'] },
       // Import Data เหลือ ADMIN/PLANNER — seed/upload ถูก guard role เดียวกันแล้ว (Phase 3)
@@ -300,10 +304,26 @@ const App = () => (
         }
       />
       <Route
+        path="/ct-review"
+        element={
+          <ProtectedRoute roles={['ADMIN', 'PLANNER', 'MFG']}>
+            <CtReviewPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/jig"
         element={
           <ProtectedRoute roles={['ADMIN', 'PLANNER', 'MFG']}>
             <JigMasterPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/machine-master"
+        element={
+          <ProtectedRoute roles={['ADMIN', 'PLANNER', 'MFG']}>
+            <MachineMasterPage />
           </ProtectedRoute>
         }
       />

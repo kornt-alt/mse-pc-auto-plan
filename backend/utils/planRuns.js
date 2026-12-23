@@ -8,7 +8,7 @@
 
 const { computeProgramNote } = require('../scheduler/planBuilder');
 
-const RUN_KINDS = ['RUN', 'REPLAN', 'ROLLBACK'];
+const RUN_KINDS = ['RUN', 'REPLAN', 'ROLLBACK', 'AUTO']; // AUTO = Replan อัตโนมัติต้นกะ (services/autoReplanJob.js)
 
 // ลำดับคอลัมน์ของ plan_run_rows สำหรับ bulkInsert — ต้องตรงกับ scripts/schemaSpec.js
 const RUN_ROW_COLUMNS = [

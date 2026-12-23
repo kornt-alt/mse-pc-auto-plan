@@ -30,3 +30,5 @@ Thumbs.db
 backend/order_attachments/
 
 .claude/
+
+docs/

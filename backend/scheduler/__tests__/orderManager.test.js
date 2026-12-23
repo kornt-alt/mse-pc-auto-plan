@@ -102,6 +102,18 @@ test('packOrders: ล็อกเส้นทางเดียวกันแ�
   assert.deepEqual(groups.sort(), ['E,G', 'F']);
 });
 
+test('packOrders: order ไม่ล็อกเส้นทางที่ล็อกเครื่องต่างกัน → ไม่ถูกมัดรวม (pin ใช้ได้ทุก order)', () => {
+  const om = new OrderManager(true, { pack_window_days: 30 });
+  const [finals] = om.processOrders([
+    order({ Batch: 'P1', dueDate: '2026-08-01' }),
+    order({ Batch: 'P2', dueDate: '2026-08-02', WIP_StepMachines: { FIN: 'MC-B' } }),
+    order({ Batch: 'P3', dueDate: '2026-08-03', WIP_StepMachines: { FIN: 'MC-B' } }),
+    order({ Batch: 'P4', dueDate: '2026-08-04' }),
+  ]);
+  const groups = finals.map((o) => (o.original_batches || []).map((s) => s.batch).sort().join(','));
+  assert.deepEqual(groups.sort(), ['P1,P4', 'P2,P3']);
+});
+
 test('parseRawInput: WIP_FlowLocked มี key เฉพาะตอนล็อก (total_plan_map ของ parity ต้องไม่เปลี่ยน)', () => {
   const om = new OrderManager(false);
   assert.equal('WIP_FlowLocked' in om.parseRawInput({ Batch: 'X' }), false);

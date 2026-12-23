@@ -16,6 +16,7 @@ const { serializeStepMachines } = require('../utils/stepMachines');
 const { computeProgramNote } = require('../scheduler/planBuilder');
 const { validateAttachment, parseLogKinds, MAX_FILE_SIZE } = require('../utils/attachments');
 const { isDayUnitStep } = require('../scheduler/dayUnit');
+const { loadMachineUnits } = require('../services/machineUnitService');
 const { resolveTrackingFlow } = require('../scheduler/flowPick');
 const { loadIssueDateContext, resolveIssueDate, hasIssueColumns } = require('../services/issueDateService');
 const constants = require('../config/constants');
@@ -412,6 +413,7 @@ router.get('/model-info/:modelName', verifyToken, readRoles, async (req, res) =>
       return Number.isFinite(n) ? n : null;
     };
 
+    const machineUnits = await loadMachineUnits(); // ทะเบียนเครื่องจักร — {} = keyword เดิม
     const resultSteps = steps.map((step) => {
       const targetPrev = step.step_index - 1;
       const prevMacs = machines
@@ -441,7 +443,8 @@ router.get('/model-info/:modelName', verifyToken, readRoles, async (req, res) =>
         is_day_unit: isDayUnitStep(
           step.step_name,
           primary ? primary.machine : null,
-          constants.DAY_UNIT_KEYWORDS
+          constants.DAY_UNIT_KEYWORDS,
+          machineUnits
         ),
         alternatives,
       };
