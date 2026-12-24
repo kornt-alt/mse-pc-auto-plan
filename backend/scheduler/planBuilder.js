@@ -48,6 +48,10 @@ function buildRawOrders(orderRows, pmMap, todayStr, isReplan, startedBatchSet = 
     if (wFinishDate.toLowerCase() === 'none') wFinishDate = '';
 
     if (planMode === 'NEW' && !rDate && !wFinishDate) rDate = todayStr; // L74-75
+    // FIX: งาน WIP ที่เหลือเริ่มก่อนวันนี้ไม่ได้ — step แบบนับวัน (HEAT/COAT/OQC) ไม่ผ่านปฏิทิน จึงวางต่อจาก
+    // wip_finish_date ตรง ๆ; วันเก่าทำให้แผนขึ้นว่าเสร็จไปแล้วในอดีต. เฉพาะค่าที่ส่งเข้า engine — ใน DB ยังเป็นวันจริง
+    // (ต้องอยู่หลังเงื่อนไข rDate ข้างบน ซึ่งดูแค่ว่ามีค่าหรือไม่)
+    if (wStepIdx > 0 && /^\d{4}-\d{2}-\d{2}$/.test(wFinishDate) && wFinishDate < todayStr) wFinishDate = todayStr;
 
     // Mat'l: effective_ready_date = max(release, material) เทียบ string (logic.py L86-94)
     let matDate = row.material_ready_date || '';

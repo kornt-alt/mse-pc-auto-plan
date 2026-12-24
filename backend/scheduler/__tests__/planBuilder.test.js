@@ -520,3 +520,11 @@ test('buildRawOrders: step_machines → WIP_StepMachines เฉพาะเม�
   const [pinned] = pb.buildRawOrders([orderRow({ step_machines: '{"fin":"MC-B"}' })], {}, '2026-07-10', false);
   assert.deepEqual(pinned.WIP_StepMachines, { FIN: 'MC-B' });
 });
+
+test('WIP finish ก่อนวันนี้ → ดันเป็นวันนี้ · อนาคต/ไม่ใช่ WIP/ว่าง คงเดิม', () => {
+  const fin = (o) => pb.buildRawOrders([orderRow(o)], {}, '2026-12-24', true)[0].WIP_FinishDate;
+  assert.equal(fin({ wip_start_step_index: 3, wip_finish_date: '2026-09-16' }), '2026-12-24');
+  assert.equal(fin({ wip_start_step_index: 3, wip_finish_date: '2026-12-30' }), '2026-12-30');
+  assert.equal(fin({ wip_start_step_index: 0, wip_finish_date: '2026-09-16' }), '2026-09-16');
+  assert.equal(fin({ wip_start_step_index: 3, wip_finish_date: null }), '');
+});

@@ -47,6 +47,7 @@ app.use('/api/system', require('./routes/system'));
 app.use('/api/orders', require('./routes/orders'));
 app.use('/api/schedule', require('./routes/schedule'));
 app.use('/api', require('./routes/uploads')); // /upload/*, /product-master/upload-csv
+app.use('/api', require('./routes/productionImport')); // /production-import (ยอดผลิตจาก Excel + SAP)
 app.use('/api', require('./routes/calendar')); // /calendar*, /holiday*
 app.use('/api/production', require('./routes/production'));
 app.use('/api/daily-result', require('./routes/dailyResult'));

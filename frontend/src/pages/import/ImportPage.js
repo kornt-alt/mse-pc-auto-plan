@@ -13,6 +13,7 @@ import ConfirmModal from '../../components/shared/ConfirmModal';
 import { TEMPLATE_SPECS, downloadTemplate, exampleRow } from '../../utils/importTemplates';
 import CalendarTemplateDialog from './CalendarTemplateDialog';
 import HanaOrderCard from './HanaOrderCard';
+import ProductionResultCard from './ProductionResultCard';
 import { describeDiff } from '../../utils/hanaOrders';
 import ConfigTemplateDialog from './ConfigTemplateDialog';
 import ActualResultTemplateDialog from './ActualResultTemplateDialog';
@@ -476,6 +477,9 @@ const ImportPage = () => {
         onImport={(file) => handleUpload(HANA_ROW, file)}
         onRefresh={handleRefresh}
       />
+
+      {/* ยอดผลิตจริงจาก Excel รายวัน + Order จาก SAP — ขั้นตอนครบในการ์ดเดียว (ไม่ผ่าน /upload/actual_result) */}
+      <ProductionResultCard busy={busy || !!confirm} />
 
       {/* Modal คำแนะนำวิธีกรอก */}
       <TemplateInfoModal spec={infoSpec} onHide={() => setInfoSpec(null)} />
