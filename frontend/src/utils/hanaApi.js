@@ -32,7 +32,8 @@ const DATE_KEYS = new Set(['createdOnFrom', 'createdOnTo', 'basicFinishDateFrom'
 export const cleanHanaFilters = (filters = {}) => {
   const out = {};
   for (const key of HANA_FILTER_KEYS) {
-    const val = filters[key];
+    const raw = filters[key];
+    const val = typeof raw === 'string' ? raw.trim() : raw; // เลขที่วางมาจาก Excel มักมีช่องว่างติด
     if (val === undefined || val === null || val === '' || val === false) continue;
     out[key] = DATE_KEYS.has(key) ? toApiDate(val) : val;
   }

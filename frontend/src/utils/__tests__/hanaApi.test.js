@@ -96,3 +96,10 @@ describe('cleanHanaFilters', () => {
       .toEqual({ plant: 'LB69', basicFinishDateFrom: '20260901' });
   });
 });
+
+test('ตัวกรอง: ตัดช่องว่างหัวท้าย และช่องว่างล้วนไม่ถูกส่ง', () => {
+  const { cleanHanaFilters } = require('../hanaApi');
+  expect(cleanHanaFilters({ orderNoFrom: ' 0005003576805 ', orderNoTo: '  ' })).toEqual({
+    orderNoFrom: '0005003576805',
+  });
+});

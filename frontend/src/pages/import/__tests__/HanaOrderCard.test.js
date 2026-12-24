@@ -93,3 +93,12 @@ test('เช็ค order เดิมไม่สำเร็จ → ปิด�
   expect(screen.getByRole('button', { name: /นำเข้า order ใหม่/ })).toBeDisabled();
   expect(screen.getByRole('button', { name: /อัปเดต order เดิมที่เลือก/ })).toBeDisabled();
 });
+
+test('ช่องเลข Batch เป็นช่องข้อความ ไม่จำกัดจำนวนหลัก', () => {
+  render(<HanaOrderCard busy={false} resetToken={0} onImport={jest.fn()} onRefresh={jest.fn()} />);
+  for (const id of ['hana-orderNoFrom', 'hana-orderNoTo']) {
+    const input = document.getElementById(id);
+    expect(input).toHaveAttribute('type', 'text');
+    expect(input).not.toHaveAttribute('maxlength');
+  }
+});

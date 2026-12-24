@@ -47,8 +47,9 @@ const FILTER_FIELDS = [
   { key: 'createdOnTo', label: 'ถึง', type: 'date' },
   { key: 'basicFinishDateFrom', label: 'วันที่คาดว่าเสร็จ ตั้งแต่', type: 'date' },
   { key: 'basicFinishDateTo', label: 'ถึง', type: 'date' },
-  { key: 'orderNoFrom', label: 'เลข Batch ตั้งแต่', type: 'number', placeholder: '5003576805' },
-  { key: 'orderNoTo', label: 'ถึง', type: 'number', placeholder: '5003600792' },
+  // เลข Batch เป็น text ไม่ใช่ number — พิมพ์/วางได้อิสระ ไม่จำกัดจำนวนหลักหรือชนิดตัวอักษร
+  { key: 'orderNoFrom', label: 'เลข Batch ตั้งแต่', type: 'text', placeholder: '5003576805' },
+  { key: 'orderNoTo', label: 'ถึง', type: 'text', placeholder: '5003600792' },
   { key: 'material', label: 'Material No.', type: 'text', placeholder: 'KT12323-2' },
   { key: 'materialDesc', label: 'Material Description', type: 'text', placeholder: 'ELEMENT' },
 ];
