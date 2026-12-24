@@ -48,6 +48,7 @@ BLACKENING_SPLIT = [('BLACKENING C.C.S', 7), ('BLACKENING MSE', 15)]
 DAY_UNIT_CT = {
     'HEAT-TREATMENT': 1,        # check: 1 วัน (heat deep-plan ใช้รอบรถแทน CT อยู่แล้ว)
     'WASH': 1,                  # 1 วัน
+    'DEBURR': 1,                # Korn (2026-12-24): เป็นวันเหมือน DEBURR-MARK-INSPEC — ไม่ใช้ CT นาทีในไฟล์
     'MARKING': 0.5,             # 12 ชั่วโมง → engine ปัดเหลือ 0
     'TEMPERING': round(14 / 24, 4),  # 14 ชั่วโมง → engine ปัดเหลือ 0
     'SANDBLAST': 1,             # 1 วัน
@@ -60,12 +61,11 @@ COAT_DEFAULT_DAYS = 3           # COAT ที่ comment ไม่ตรงต�
 OUTSOURCE_DEFAULT_DAYS = 7      # OUTSOURCE ที่ไม่มี CT เป็นจำนวนวันเต็ม
 
 # keyword ที่ต้องมีใน SCHED_DAY_UNIT_KEYWORDS ให้ขั้นข้างบนถูกนับเป็นวัน (HEAT มี override ในตัว)
-NEEDED_DAY_KEYWORDS = ['WASH', 'MARKING', 'TEMPERING', 'SANDBLAST', 'MILLING', 'INSPEC', 'COAT',
+NEEDED_DAY_KEYWORDS = ['DEBURR', 'WASH', 'MARKING', 'TEMPERING', 'SANDBLAST', 'MILLING', 'INSPEC', 'COAT',
                        'BARRELL', 'OQC', 'OUTSOURCE', 'BLACKENING C.C.S', 'BLACKENING MSE']
 
 MACHINING_RE = re.compile(r'^(NL|MC|CM|SG)\d+$')
 MACHINING_SETUP, MACHINING_HANDLING, MACHINING_DEFAULT_CT = 90, 5, 10
-DEBURR_DEFAULT_CT = 10          # DEBURR เป็นนาที/ชิ้น (ไม่ใช่ day-unit) setup/handling = 0
 
 FLOW_MAP = {'1ST': 0, '2ND': 1, '3RD': 2, '4TH': 3, '5TH': 4, '6TH': 5}
 
@@ -301,9 +301,6 @@ def main():
                 alts.append((m, d, 0, 0))
             elif mu in DAY_UNIT_CT:
                 alts.append((m, DAY_UNIT_CT[mu], 0, 0))
-            elif mu == 'DEBURR':
-                ct = file_ct if file_ct and file_ct > 0 else DEBURR_DEFAULT_CT
-                alts.append((m, ct, 0, 0))
             else:
                 ct = file_ct if file_ct and file_ct > 0 else MACHINING_DEFAULT_CT
                 ct_notes.append({'แถว Excel': src, 'Model': model, 'Step': step_name, 'Machine': m,
