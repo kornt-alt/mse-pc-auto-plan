@@ -7,6 +7,9 @@
 import React, { useState, useCallback } from 'react';
 import PropTypes from 'prop-types';
 import { Card, Table, Button, Alert } from 'react-bootstrap';
+import { DndContext, closestCenter, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
+import { SortableContext, verticalListSortingStrategy, useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import {
   flowSummary, isLastMachineOfStep, canDeleteOrphan, isLastActiveOfStep,
 } from './routingTree';
@@ -36,12 +39,61 @@ IconButton.propTypes = {
   disabled: PropTypes.bool,
 };
 
+// กล่องที่ลากได้ (Card ของ Flow / tbody ของ Step) — ลากได้เฉพาะที่ด้ามจับ ปุ่มอื่นในกล่องยังกดได้ปกติ
+// children รับด้ามจับไปวางเอง · ปุ่ม ▲▼ เป็นทางของคีย์บอร์ด จึงไม่ต้องมี KeyboardSensor
+const Sortable = ({ as: Tag, id, enabled, label, children, ...rest }) => {
+  const { listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id, disabled: !enabled });
+  const style = {
+    // Translate ไม่ใช่ Transform — กล่องสูงไม่เท่ากัน ถ้ายืดตามขนาดตัวอื่นตัวหนังสือจะเบี้ยว
+    transform: CSS.Translate.toString(transform),
+    transition,
+    ...(isDragging ? { opacity: 0.6, position: 'relative', zIndex: 2 } : {}),
+  };
+  const handle = enabled ? (
+    <span
+      ref={setActivatorNodeRef}
+      {...listeners}
+      className="text-muted me-2"
+      style={{ cursor: 'grab', touchAction: 'none' }}
+      title={label}
+      data-testid={`drag-${id}`}
+    >
+      <i className="bi bi-grip-vertical" aria-hidden="true" />
+    </span>
+  ) : null;
+  return <Tag ref={setNodeRef} style={style} {...rest}>{children(handle)}</Tag>;
+};
+
+Sortable.propTypes = {
+  as: PropTypes.elementType.isRequired,
+  id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
+  enabled: PropTypes.bool,
+  label: PropTypes.string,
+  children: PropTypes.func.isRequired,
+};
+
+const SortList = ({ ids, onDrop, children }) => {
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+  return (
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragEnd={({ active, over }) => { if (over && over.id !== active.id) onDrop(active.id, ids.indexOf(over.id)); }}
+    >
+      <SortableContext items={ids} strategy={verticalListSortingStrategy}>{children}</SortableContext>
+    </DndContext>
+  );
+};
+
+SortList.propTypes = { ids: PropTypes.array.isRequired, onDrop: PropTypes.func.isRequired, children: PropTypes.node };
+
 // ค่า default อยู่ใน parameter ไม่ใช่ defaultProps — React 19 ตัด defaultProps ของ function component ทิ้งแล้ว
 const RoutingTreeView = ({
   tree,
   model = '',
   canEdit = false,
   wipRefs = 0,
+  pending = false, // มีลำดับที่จัดค้างไว้ — ปิดปุ่มที่บันทึกทันที (โหลดข้อมูลใหม่แล้วลำดับที่ค้างจะหาย)
   onMoveStep,
   onMoveFlow,
   onAddStep,
@@ -68,22 +120,31 @@ const RoutingTreeView = ({
 
   return (
     <>
-      {/* เลื่อนลำดับแล้วเลขที่ batch ตรึงไว้จะชี้คนละขั้น — เตือนก่อน ไม่บล็อก */}
       {wipRefs > 0 && (
-        <Alert variant="warning" className="py-2">
-          <i className="bi bi-exclamation-triangle-fill me-2" aria-hidden="true" />
-          Model นี้มี <strong>{wipRefs}</strong> batch ที่ตรึงตำแหน่งงานค้างไว้ด้วยเลขกำกับ
-          (flow / step) — การเลื่อนลำดับจะทำให้เลขที่ตรึงไว้ชี้คนละขั้นตอน ระบบจะถามยืนยันก่อนเลื่อนทุกครั้ง
+        <Alert variant="info" className="py-2">
+          <i className="bi bi-info-circle-fill me-2" aria-hidden="true" />
+          Model นี้มี <strong>{wipRefs}</strong> batch ที่ตั้งจุดเริ่มงานค้างไว้ — ตอนบันทึกลำดับใหม่
+          ระบบจะปรับจุดเริ่มตามให้ และแสดงรายการก่อนยืนยัน
         </Alert>
       )}
 
+      <SortList ids={flows.map((f) => `flow-${f.flowIndex}`)} onDrop={(id, to) => onMoveFlow(Number(id.slice(5)), to)}>
       {flows.map((flow, flowPos) => {
         const { stepCount, machineCount } = flowSummary(flow);
         const isCollapsed = collapsed.has(flow.flowIndex);
         return (
-          <Card className="mb-3" key={flow.flowIndex}>
+          <Sortable
+            as={Card}
+            className="mb-3"
+            key={flow.flowIndex}
+            id={`flow-${flow.flowIndex}`}
+            enabled={canEdit && flows.length > 1}
+            label={`ลากเพื่อย้าย${flowLabel(flowPos + 1)}`}
+          >
+            {(flowHandle) => (<>
             <Card.Header className="d-flex justify-content-between align-items-center flex-wrap gap-2">
               <div className="d-flex align-items-center gap-2">
+                {flowHandle}
                 <Button
                   size="sm"
                   variant="link"
@@ -111,20 +172,20 @@ const RoutingTreeView = ({
                     label={`เลื่อน${flowLabel(flowPos + 1)}ขึ้น`}
                     variant="text-secondary"
                     disabled={flowPos === 0}
-                    onClick={() => onMoveFlow(flow.flowIndex, 'up')}
+                    onClick={() => onMoveFlow(flow.flowIndex, flowPos - 1)}
                   />
                   <IconButton
                     icon="bi-arrow-down"
                     label={`เลื่อน${flowLabel(flowPos + 1)}ลง`}
                     variant="text-secondary"
                     disabled={flowPos === flows.length - 1}
-                    onClick={() => onMoveFlow(flow.flowIndex, 'down')}
+                    onClick={() => onMoveFlow(flow.flowIndex, flowPos + 1)}
                   />
-                  <Button size="sm" variant="outline-success" onClick={() => onAddStep(flow)}>
+                  <Button size="sm" variant="outline-success" disabled={pending} onClick={() => onAddStep(flow)}>
                     <i className="bi bi-plus-lg me-1" aria-hidden="true" />
                     ขั้นตอน
                   </Button>
-                  <Button size="sm" variant="outline-danger" onClick={() => onDeleteFlow(flow.flowIndex)}>
+                  <Button size="sm" variant="outline-danger" disabled={pending} onClick={() => onDeleteFlow(flow.flowIndex)}>
                     <i className="bi bi-trash me-1" aria-hidden="true" />
                     ลบสายนี้
                   </Button>
@@ -134,6 +195,7 @@ const RoutingTreeView = ({
 
             {!isCollapsed && (
               <Card.Body className="p-0">
+                <SortList ids={flow.steps.map((st) => st.id)} onDrop={(id, to) => onMoveStep(flow.steps.find((st) => st.id === id), to)}>
                 <Table size="sm" hover className="mb-0 align-middle">
                   <thead className="table-light">
                     <tr>
@@ -145,20 +207,30 @@ const RoutingTreeView = ({
                       <th className="text-end" style={{ width: 170 }}>จัดการ</th>
                     </tr>
                   </thead>
-                  <tbody>
                     {flow.steps.length === 0 && (
+                      <tbody>
                       <tr>
                         <td colSpan={6} className="text-muted small text-center py-3">
                           สายการผลิตนี้ยังไม่มีขั้นตอน
                         </td>
                       </tr>
+                      </tbody>
                     )}
 
                     {flow.steps.map((step, stepPos) => (
-                      <React.Fragment key={step.id ?? `${flow.flowIndex}-${step.stepIndex}`}>
+                      // หนึ่ง step = หนึ่ง tbody — ลากแล้วแถวเครื่องไปด้วยทั้งชุด
+                      <Sortable
+                        as="tbody"
+                        key={step.id}
+                        id={step.id}
+                        enabled={canEdit && flow.steps.length > 1}
+                        label={`ลากเพื่อย้ายขั้นตอน ${step.stepName}`}
+                      >
+                        {(stepHandle) => (<>
                         {/* ---- แถว Step ---- */}
                         <tr className="table-light">
                           <td>
+                            {stepHandle}
                             <span className="text-muted me-2">{stepLabel(stepPos + 1)}</span>
                             <span className="fw-bold">{step.stepName || '(ไม่มีชื่อ)'}</span>
                             {step.setupGroup ? (
@@ -174,25 +246,27 @@ const RoutingTreeView = ({
                                   label={`เลื่อนขั้นตอน ${step.stepName} ขึ้น`}
                                   variant="text-secondary"
                                   disabled={stepPos === 0}
-                                  onClick={() => onMoveStep(step, 'up')}
+                                  onClick={() => onMoveStep(step, stepPos - 1)}
                                 />
                                 <IconButton
                                   icon="bi-arrow-down"
                                   label={`เลื่อนขั้นตอน ${step.stepName} ลง`}
                                   variant="text-secondary"
                                   disabled={stepPos === flow.steps.length - 1}
-                                  onClick={() => onMoveStep(step, 'down')}
+                                  onClick={() => onMoveStep(step, stepPos + 1)}
                                 />
                                 <IconButton
                                   icon="bi-pencil-square"
                                   label={`แก้ไขขั้นตอน ${step.stepName}`}
                                   variant="text-primary"
+                                  disabled={pending}
                                   onClick={() => onEditStep(step)}
                                 />
                                 <IconButton
                                   icon="bi-trash"
                                   label={`ลบขั้นตอน ${step.stepName}`}
                                   variant="text-danger"
+                                  disabled={pending}
                                   onClick={() => onDeleteStep(step)}
                                 />
                               </>
@@ -232,13 +306,14 @@ const RoutingTreeView = ({
                                           : `เปิดใช้งาน ${mc.machine}`
                                     }
                                     variant={mc.isActive ? 'text-success' : 'text-secondary'}
-                                    disabled={isLastActiveOfStep(step, mc)}
+                                    disabled={pending || isLastActiveOfStep(step, mc)}
                                     onClick={() => onToggleActive(mc)}
                                   />
                                   <IconButton
                                     icon="bi-pencil-square"
                                     label={`แก้ไข ${mc.machine}`}
                                     variant="text-primary"
+                                    disabled={pending}
                                     onClick={() => onEditMachine(mc)}
                                   />
                                   {/* เครื่องตัวสุดท้ายของ step ลบไม่ได้ — ตรงกับ guard ฝั่ง backend
@@ -251,7 +326,7 @@ const RoutingTreeView = ({
                                         : `ลบ ${mc.machine}`
                                     }
                                     variant="text-danger"
-                                    disabled={isLastMachineOfStep(step)}
+                                    disabled={pending || isLastMachineOfStep(step)}
                                     onClick={() => onDeleteMachine(mc)}
                                   />
                                 </>
@@ -267,6 +342,7 @@ const RoutingTreeView = ({
                                 size="sm"
                                 variant="link"
                                 className="p-0 text-success"
+                                disabled={pending}
                                 onClick={() => onAddAlt(step)}
                               >
                                 <i className="bi bi-plus-lg me-1" aria-hidden="true" />
@@ -275,15 +351,18 @@ const RoutingTreeView = ({
                             </td>
                           </tr>
                         )}
-                      </React.Fragment>
+                        </>)}
+                      </Sortable>
                     ))}
-                  </tbody>
                 </Table>
+                </SortList>
               </Card.Body>
             )}
-          </Card>
+            </>)}
+          </Sortable>
         );
       })}
+      </SortList>
 
       {/* เครื่องที่หลุดจาก step — ไม่ซ่อน เพราะยังอยู่ใน DB และ engine ยังอ่านอยู่ */}
       {orphanMachines.length > 0 && (
@@ -331,6 +410,7 @@ const RoutingTreeView = ({
                             icon="bi-pencil-square"
                             label={`แก้ไข ${mc.machine}`}
                             variant="text-primary"
+                            disabled={pending}
                             onClick={() => onEditMachine(mc)}
                           />
                           {/* แถวที่อยู่โดด ๆ ลบไม่ได้ — backend นับเครื่องต่อ (flow, step) แล้วกัน
@@ -343,7 +423,7 @@ const RoutingTreeView = ({
                                 : 'ลบไม่ได้ — เป็นเครื่องตัวเดียวของเลขกำกับนี้ ให้แก้เลขกำกับแทน'
                             }
                             variant="text-danger"
-                            disabled={!canDeleteOrphan(mc)}
+                            disabled={pending || !canDeleteOrphan(mc)}
                             onClick={() => onDeleteMachine(mc)}
                           />
                         </>
@@ -375,6 +455,7 @@ RoutingTreeView.propTypes = {
   model: PropTypes.string,
   canEdit: PropTypes.bool,
   wipRefs: PropTypes.number,
+  pending: PropTypes.bool,
   onMoveStep: PropTypes.func.isRequired,
   onMoveFlow: PropTypes.func.isRequired,
   onAddStep: PropTypes.func.isRequired,

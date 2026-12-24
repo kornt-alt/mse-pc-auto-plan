@@ -82,12 +82,12 @@ test('canEdit=false (MFG) ไม่เห็นปุ่มแก้ไข/ล�
   expect(screen.queryByLabelText('เลื่อนขั้นตอน CUT ลง')).not.toBeInTheDocument();
 });
 
-test('wipRefs > 0 ขึ้นแถบเตือน, = 0 ไม่ขึ้น', () => {
+test('wipRefs > 0 ขึ้นแถบแจ้ง, = 0 ไม่ขึ้น', () => {
   const { unmount } = renderTree({ wipRefs: 3 });
-  expect(screen.getByText(/ตรึงตำแหน่งงานค้าง/)).toBeInTheDocument();
+  expect(screen.getByText(/ตั้งจุดเริ่มงานค้าง/)).toBeInTheDocument();
   unmount();
   renderTree({ wipRefs: 0 });
-  expect(screen.queryByText(/ตรึงตำแหน่งงานค้าง/)).not.toBeInTheDocument();
+  expect(screen.queryByText(/ตั้งจุดเริ่มงานค้าง/)).not.toBeInTheDocument();
 });
 
 test('เครื่องที่หลุดจาก step โผล่ในกล่องเตือน ไม่หายเงียบ', () => {
@@ -121,13 +121,13 @@ test('ย่อ Flow แล้วตารางหายไป กดอีก�
   expect(screen.getByText('CUT')).toBeInTheDocument();
 });
 
-test('ปุ่มเลื่อน step ส่ง direction ที่ถูกต้องกลับไปให้ parent', () => {
+test('ปุ่มเลื่อน step ส่งตำแหน่งปลายทางกลับไปให้ parent', () => {
   const onMoveStep = jest.fn();
   render(<RoutingTreeView tree={sampleTree()} model="KT1" canEdit {...handlers} onMoveStep={onMoveStep} />);
   fireEvent.click(screen.getByLabelText('เลื่อนขั้นตอน CUT ลง'));
   expect(onMoveStep).toHaveBeenCalledTimes(1);
   expect(onMoveStep.mock.calls[0][0].stepName).toBe('CUT');
-  expect(onMoveStep.mock.calls[0][1]).toBe('down');
+  expect(onMoveStep.mock.calls[0][1]).toBe(1);
 });
 
 // ---- สวิตช์ is_active ----
@@ -167,4 +167,16 @@ test('กดสวิตช์แล้วเรียก onToggleActive พร�
 test('MFG ไม่เห็นสวิตช์เปิด/ปิดเครื่อง', () => {
   render(<RoutingTreeView tree={sampleTree()} model="KT1" canEdit={false} {...handlers} />);
   expect(screen.queryByLabelText(/ปิดใช้งาน MC-A/)).not.toBeInTheDocument();
+});
+
+test('มีด้ามลากเฉพาะคนที่แก้ได้และมีมากกว่า 1 ขั้น · มีลำดับค้าง = ปิดปุ่มที่บันทึกทันที แต่ยังเลื่อนต่อได้', () => {
+  const { unmount } = renderTree({ pending: true });
+  expect(screen.getByTitle('ลากเพื่อย้ายขั้นตอน CUT')).toBeInTheDocument();
+  expect(screen.queryByTitle('ลากเพื่อย้ายสายการผลิตที่ 1')).toBeNull(); // มีสายเดียว
+  expect(screen.getByLabelText('ลบขั้นตอน CUT')).toBeDisabled();
+  expect(screen.getByLabelText('แก้ไข MC-A')).toBeDisabled();
+  expect(screen.getByLabelText('เลื่อนขั้นตอน CUT ลง')).toBeEnabled();
+  unmount();
+  renderTree({ canEdit: false });
+  expect(screen.queryByTitle(/ลากเพื่อย้าย/)).toBeNull();
 });

@@ -27,6 +27,7 @@ import ToastHost, { useToast } from '../../components/shared/ToastHost';
 import NewModelWizardDialog from './NewModelWizardDialog';
 import RoutingTreeView from './RoutingTreeView';
 import RoutingEditTable from './RoutingEditTable';
+import { applyOrder, buildReorderPayload, moveFlow, moveStep } from './routingReorder';
 import { buildRoutingTree, insertStepDefaults, primaryMachineOf } from './routingTree';
 import {
   buildEditGroups,
@@ -118,6 +119,8 @@ const RoutingConfigPage = () => {
   const [mode, setMode] = useState('edit');
   const [edits, setEdits] = useState({});
   const [saving, setSaving] = useState(false);
+  const [order, setOrder] = useState(null); // ลำดับที่จัดค้างไว้ในโหมดจัดการลำดับ (routingReorder.js) — null = ไม่มี
+  const orderedTree = useMemo(() => applyOrder(tree, order), [tree, order]);
 
   const { groups, orphanGroup } = useMemo(() => buildEditGroups(tree), [tree]);
   const editCount = countEditedRows(edits);
@@ -163,6 +166,7 @@ const RoutingConfigPage = () => {
     // ข้อมูลกำลังจะถูกโหลดใหม่ — ช่องที่ค้างอยู่จะอ้างถึงแถวชุดเก่า ต้องล้างทิ้งเสมอ
     // (ตัวที่กันไม่ให้ของหายโดยไม่ตั้งใจคือคำถามยืนยันใน switchMode ไม่ใช่บรรทัดนี้)
     setEdits({});
+    setOrder(null);
     if (!q) {
       setHasSearched(false);
       setRouting([]);
@@ -271,6 +275,7 @@ const RoutingConfigPage = () => {
 
   const clearSearch = () => {
     setEdits({});
+    setOrder(null);
     setSearchInput('');
     setSearchModel('');
     setHasSearched(false);
@@ -425,7 +430,19 @@ const RoutingConfigPage = () => {
     });
   }, [editCount]);
 
-  // สลับไปโหมดจัดการลำดับทั้งที่ยังมีของค้าง = ของหายเงียบ ๆ (โหมดนั้นยิง API ทันทีแล้ว refresh)
+  // สลับไปโหมดจัดการลำดับทั้งที่ยังมีของค้าง = ของหายเงียบ ๆ (ปุ่มเพิ่ม/ลบในโหมดนั้นยิง API ทันทีแล้ว refresh)
+  // ลำดับที่จัดค้างไว้จะหายเมื่อออกไปทำอย่างอื่น — ถามก่อนเสมอ
+  const leaveOrder = (go) => {
+    if (!order) { go(); return; }
+    setAsk({
+      title: 'ยังไม่ได้บันทึกลำดับ',
+      body: 'ลำดับที่จัดไว้จะหายไป — กดยกเลิกเพื่อกลับไปบันทึกก่อน',
+      confirmLabel: 'ทิ้งลำดับที่จัดไว้',
+      variant: 'danger',
+      onConfirm: () => { setOrder(null); go(); },
+    });
+  };
+
   const switchMode = useCallback(
     (next) => {
       if (next === mode) return;
@@ -449,60 +466,53 @@ const RoutingConfigPage = () => {
     [mode, editCount]
   );
 
-  // ===== เลื่อนลำดับ (POST /routing_config/move) =====
-  const doMove = useCallback(
-    async (level, flowIndex, stepIndex, direction) => {
-      try {
-        const res = await apiCall('/routing_config/move', {
-          method: 'POST',
-          body: JSON.stringify({
-            model: searchModel,
-            level,
-            flow_index: flowIndex,
-            step_index: stepIndex,
-            direction,
-          }),
-        });
-        onSaved(res.message || 'เลื่อนลำดับแล้ว');
-        refresh();
-      } catch (err) {
-        onError(err.message);
-      }
-    },
-    [searchModel, onSaved, onError, refresh]
-  );
-
-  // batch ที่ตรึงตำแหน่ง WIP ไว้ด้วยเลข flow/step จะชี้ผิดขั้นหลังเลื่อน — ถามก่อน (ไม่บล็อก ไม่ cascade)
-  const guardedMove = useCallback(
-    (level, flowIndex, stepIndex, direction, label) => {
-      if (wipRefs > 0) {
-        setAsk({
-          title: 'ยืนยันการเลื่อนลำดับ',
-          body:
-            `Model นี้มี ${wipRefs} batch ที่ตรึงตำแหน่ง WIP ไว้ด้วยเลข Flow/Step\n` +
-            `การเลื่อน ${label} จะทำให้เลขที่ตรึงไว้ชี้คนละขั้นตอน (ระบบไม่ได้ตามไปแก้ให้)\n\n` +
-            'ยอดผลิตและการปิดจบงานผูกกับ "ชื่อ" Step ไม่ใช่เลข จึงไม่กระทบ',
-          confirmLabel: 'เลื่อนเลย',
-          variant: 'warning',
-          onConfirm: () => doMove(level, flowIndex, stepIndex, direction),
-        });
-        return;
-      }
-      doMove(level, flowIndex, stepIndex, direction);
-    },
-    [wipRefs, doMove]
-  );
-
+  // ===== จัดลำดับ: ลาก/▲▼ แก้เฉพาะในหน้าจอ แล้วบันทึกครั้งเดียว (POST /routing_config/reorder) =====
   const handleMoveStep = useCallback(
-    (step, direction) =>
-      guardedMove('step', step.flowIndex, step.stepIndex, direction, `Step "${step.stepName}"`),
-    [guardedMove]
-  );
+    (step, to) => setOrder((o) => moveStep(tree, o, step.flowIndex, step.id, to)), [tree]);
+  const handleMoveFlow = useCallback((flowIndex, to) => setOrder((o) => moveFlow(tree, o, flowIndex, to)), [tree]);
 
-  const handleMoveFlow = useCallback(
-    (flowIndex, direction) => guardedMove('flow', flowIndex, 0, direction, `Flow ${flowIndex}`),
-    [guardedMove]
-  );
+  const sendOrder = async (dryRun) => {
+    setSaving(true);
+    try {
+      return await apiCall('/routing_config/reorder', {
+        method: 'POST',
+        body: JSON.stringify({ ...buildReorderPayload(searchModel, tree, order), dry_run: dryRun }),
+      });
+    } catch (err) {
+      onError(err.message); // ไม่ล้างลำดับที่จัดไว้ — กดบันทึกใหม่ได้
+      return null;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const doSaveOrder = async () => {
+    const res = await sendOrder(false);
+    if (!res) return;
+    const n = res.wip_changes.length;
+    onSaved(`บันทึกลำดับแล้ว${n ? ` · ปรับจุดเริ่มงานค้าง ${n} ใบ` : ''} — กด Replan ที่หน้า Orders เพื่ออัปเดตแผน`);
+    refresh();
+  };
+
+  // ถามก่อนเฉพาะเมื่อมี order ที่จุดเริ่มจะเปลี่ยน
+  const handleSaveOrder = async () => {
+    const res = await sendOrder(true);
+    if (!res) return;
+    const list = res.wip_changes;
+    if (list.length === 0) { doSaveOrder(); return; }
+    setAsk({
+      title: `บันทึกลำดับใหม่ — ปรับงานค้าง ${list.length} ใบ`,
+      body:
+        'ระบบจะปรับจุดเริ่มของ order ให้ตรงกับลำดับใหม่ โดยเริ่มที่ขั้นแรกสุดที่ยังไม่ได้ทำ:\n\n'
+        + list.slice(0, 10).map((c) => `${c.batch}: ${c.from_step === c.to_step ? `เริ่มที่ ${c.to_step} เหมือนเดิม (ตำแหน่งเปลี่ยน)` : `${c.from_step} → ${c.to_step}`}${c.redo?.length ? ` · ทำแล้วแต่ไปอยู่หลังจุดเริ่ม: ${c.redo.join(', ')}` : ''}`).join('\n')
+        + (list.length > 10 ? `\n…และอีก ${list.length - 10} ใบ` : '')
+        + (list.some((c) => c.redo?.length)
+          ? '\n\nขั้นที่ทำแล้วแต่ไปอยู่หลังจุดเริ่ม ถ้าไม่มียอดผลิตในระบบ แผนจะวางขั้นนั้นซ้ำ' : ''),
+      confirmLabel: 'บันทึกลำดับ',
+      variant: 'warning',
+      onConfirm: doSaveOrder,
+    });
+  };
 
   // ===== เปิด dialog จาก tree (พร้อมค่าตั้งต้นของ flow/step ที่กด) =====
   const handleAddStep = useCallback(
@@ -569,12 +579,12 @@ const RoutingConfigPage = () => {
               onFocus={handleFocus}
               onBlur={handleBlur}
               onKeyDown={(e) => {
-                if (e.key === 'Enter') runSearch(searchInput);
+                if (e.key === 'Enter') leaveOrder(() => runSearch(searchInput));
                 if (e.key === 'Escape') setShowSuggest(false);
               }}
               aria-label="ค้นหา Model"
             />
-            <Button className="btn-mse" onClick={() => runSearch(searchInput)}>
+            <Button className="btn-mse" onClick={() => leaveOrder(() => runSearch(searchInput))}>
               <i className="bi bi-search me-1" aria-hidden="true" />
               ค้นหา
             </Button>
@@ -591,7 +601,7 @@ const RoutingConfigPage = () => {
                     เปิดล่าสุด
                   </ListGroup.Item>
                   {recents.map((m) => (
-                    <ListGroup.Item action key={`recent-${m}`} onClick={() => pickSuggestion(m)}>
+                    <ListGroup.Item action key={`recent-${m}`} onClick={() => leaveOrder(() => pickSuggestion(m))}>
                       <i className="bi bi-clock-history me-2 text-muted" aria-hidden="true" />
                       {m}
                     </ListGroup.Item>
@@ -599,7 +609,7 @@ const RoutingConfigPage = () => {
                 </>
               )}
               {suggestList.map((s) => (
-                <ListGroup.Item action key={s.model} onClick={() => pickSuggestion(s.model)}>
+                <ListGroup.Item action key={s.model} onClick={() => leaveOrder(() => pickSuggestion(s.model))}>
                   <div className="d-flex justify-content-between align-items-center gap-2">
                     <span>
                       <span className="fw-bold">{s.model}</span>
@@ -616,7 +626,7 @@ const RoutingConfigPage = () => {
         </div>
 
         {canEdit && (
-          <Button variant="success" onClick={() => setShowWizard(true)}>
+          <Button variant="success" disabled={!!order} onClick={() => setShowWizard(true)}>
             <i className="bi bi-plus-lg me-1" aria-hidden="true" />
             เพิ่ม Model ใหม่
           </Button>
@@ -625,19 +635,19 @@ const RoutingConfigPage = () => {
           <>
             {canEdit && (
               <>
-                <Button size="sm" variant="outline-primary" onClick={() => setDialog({ type: 'setup' })}>
+                <Button size="sm" variant="outline-primary" disabled={!!order} onClick={() => setDialog({ type: 'setup' })}>
                   Setup Group
                 </Button>
-                <Button size="sm" variant="outline-success" onClick={() => setDialog({ type: 'addFlow' })}>
+                <Button size="sm" variant="outline-success" disabled={!!order} onClick={() => setDialog({ type: 'addFlow' })}>
                   <i className="bi bi-plus-lg me-1" aria-hidden="true" /> Flow
                 </Button>
               </>
             )}
-            <Button variant="outline-secondary" onClick={clearSearch}>
+            <Button variant="outline-secondary" onClick={() => leaveOrder(clearSearch)}>
               <i className="bi bi-x-lg me-1" aria-hidden="true" />
               ล้างค่า
             </Button>
-            <Button variant="outline-secondary" onClick={refresh} title="รีเฟรช" aria-label="รีเฟรช">
+            <Button variant="outline-secondary" onClick={() => leaveOrder(refresh)} title="รีเฟรช" aria-label="รีเฟรช">
               <i className="bi bi-arrow-clockwise" aria-hidden="true" />
             </Button>
           </>
@@ -722,7 +732,7 @@ const RoutingConfigPage = () => {
             <ButtonGroup size="sm" className="ms-auto">
               <Button
                 variant={mode === 'edit' ? 'primary' : 'outline-secondary'}
-                onClick={() => switchMode('edit')}
+                onClick={() => leaveOrder(() => switchMode('edit'))}
               >
                 <i className="bi bi-pencil-square me-1" aria-hidden="true" />
                 แก้ค่า
@@ -799,8 +809,33 @@ const RoutingConfigPage = () => {
               )}
             </>
           ) : (
+            <>
+            {canEdit && (
+              <div
+                className="d-flex align-items-center gap-2 flex-wrap mb-2 py-2 px-2 bg-body border rounded"
+                style={{ position: 'sticky', top: 0, zIndex: 3 }}
+              >
+                <span className="small text-muted">
+                  ลากที่ <i className="bi bi-grip-vertical" aria-hidden="true" /> หรือกดลูกศรเพื่อจัดลำดับ
+                  {order ? ' — บันทึกหรือยกเลิกก่อนจึงจะเพิ่ม/ลบ/แก้อย่างอื่นได้' : ' แล้วค่อยบันทึกครั้งเดียว'}
+                </span>
+                <div className="ms-auto d-flex align-items-center gap-2">
+                  {order && <span className="chip chip-warn">ลำดับยังไม่บันทึก</span>}
+                  <Button size="sm" variant="outline-secondary" disabled={!order || saving} onClick={() => setOrder(null)}>
+                    ยกเลิก
+                  </Button>
+                  <Button size="sm" className="btn-mse" disabled={!order || saving} onClick={handleSaveOrder}>
+                    {saving
+                      ? <Spinner animation="border" size="sm" className="me-1" />
+                      : <i className="bi bi-save me-1" aria-hidden="true" />}
+                    บันทึกลำดับ
+                  </Button>
+                </div>
+              </div>
+            )}
             <RoutingTreeView
-              tree={tree}
+              tree={orderedTree}
+              pending={!!order || saving}
               model={searchModel}
               canEdit={canEdit}
               wipRefs={wipRefs}
@@ -815,6 +850,7 @@ const RoutingConfigPage = () => {
               onDeleteMachine={askDeleteMachine}
               onToggleActive={handleToggleActive}
             />
+            </>
           )}
         </>
       )}
@@ -928,8 +964,7 @@ const RoutingConfigPage = () => {
                       variant="primary"
                       onClick={() => {
                         setShowUrgent(false);
-                        setSearchInput(m.model);
-                        runSearch(m.model);
+                        leaveOrder(() => pickSuggestion(m.model));
                       }}
                     >
                       จัดการ

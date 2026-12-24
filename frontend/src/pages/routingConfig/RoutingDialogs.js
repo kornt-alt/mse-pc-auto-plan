@@ -8,7 +8,7 @@ import { apiCall } from '../../api/client';
 import { resolveJigId } from './jigNaming';
 
 // ช่องแก้เลข index ด้วยมือ — พับไว้เป็นค่าเริ่มต้น
-// ทางปกติของการจัดลำดับคือปุ่ม ▲▼ ในตาราง (POST /routing_config/move ที่สลับสองตารางพร้อมกัน
+// ทางปกติของการจัดลำดับคือลากหรือกด ▲▼ ในตาราง (POST /routing_config/reorder ที่ขยับสองตารางพร้อมกัน
 // ใน transaction เดียว) การพิมพ์เลขเองยังทำได้เพราะบางทีต้องย้ายข้าม flow หรือแก้แถวที่หลุด
 // แต่ backend UPDATE ตามที่ส่งไปตรง ๆ ไม่ตรวจอะไร เลขซ้ำ/ข้ามจึงหลุดลง DB ได้เงียบ ๆ
 const AdvancedIndexPanel = ({ children }) => {

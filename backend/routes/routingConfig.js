@@ -17,7 +17,8 @@ const { verifyToken, requireRole } = require('../middleware/auth');
 const { sendError } = require('../middleware/errorHandler');
 const { markEditOnSuccess } = require('../middleware/markEdit');
 const { familyPrefix } = require('../services/routingSuggest');
-const { parseMoveRequest, neighborIndex, sortedIndicesFromRows } = require('../utils/routingOrder');
+const { parseReorder, planReorder, remapWip } = require('../utils/routingOrder');
+const timestamps = require('../state/timestamps');
 const { parseBulkEdit, findEmptiedSteps } = require('../utils/routingBulkEdit');
 const { parseTimeEdits } = require('../utils/routingTimes');
 const { isDayUnitStep } = require('../scheduler/dayUnit');
@@ -113,7 +114,7 @@ router.get('/routing_machine_config', verifyToken, readRoles, async (req, res) =
     for (const m of machine) m.extra_jigs = extraJigs.get(m.id) ?? [];
     // wip_refs = จำนวน order ที่ "ตรึง" ตำแหน่ง WIP ไว้ด้วยเลข index ของ model นี้
     // (orders.wip_flow_index / wip_start_step_index เข้า engine ตรง ๆ ที่ scheduler/planBuilder.js:31-32)
-    // การเลื่อนลำดับ step/flow ทำให้เลขที่ตรึงไว้ชี้คนละขั้น — UI เอาไปเตือนก่อนกด ▲▼
+    // POST /routing_config/reorder ปรับเลขพวกนี้ตามให้เอง — UI ใช้บอกว่ามี order ที่อาจถูกปรับ
     // เป็นคีย์ที่ **เพิ่มเข้ามา** ไม่ได้เปลี่ยนของเดิม (wizard อ่านแค่ .routing/.machine)
     const wipRows = await query(
       `SELECT COUNT(*) AS c FROM orders
@@ -317,7 +318,7 @@ router.put('/routing_review/times', verifyToken, writeRoles, markEditOnSuccess, 
 // เขียนผ่านครึ่งเดียวคือ routing ของโมเดลนั้นเพี้ยนแบบเงียบ ๆ
 //
 // ⚠️ ไม่รับเลข flow/step/alternative — ดูเหตุผลที่หัว utils/routingBulkEdit.js
-// (ลำดับขั้นแก้ผ่าน /routing_config/move ซึ่งขยับสองตารางพร้อมกัน)
+// (ลำดับขั้นแก้ผ่าน /routing_config/reorder ซึ่งขยับสองตารางพร้อมกัน)
 // ================================================================
 router.put('/routing_machine_config/bulk_edit', verifyToken, writeRoles, markEditOnSuccess, async (req, res) => {
   try {
@@ -484,60 +485,67 @@ router.post('/routing_config/insert_step', verifyToken, writeRoles, markEditOnSu
 });
 
 // ================================================================
-// POST /api/routing_config/move — เลื่อนลำดับ step ภายใน flow / เลื่อนลำดับ flow
-//
-// ⚠️ endpoint นี้ **ไม่มีต้นฉบับใน Python** (เหมือน PUT /calendar/cells) — ของใหม่ ไม่ใช่ของที่ port มา
-// มีเพราะ API เดิมเลื่อนลำดับไม่ได้เลย ต้องพิมพ์เลข index เองผ่าน PUT /routing_config/:id
-// ที่ UPDATE ตามที่ส่งมาดิบ ๆ และการยิงหลายใบฝั่ง client ไม่ atomic (step ที่มี 3 alt = 8 request)
-//
-// ไม่ cascade ไป orders.wip_flow_index / wip_start_step_index โดยตั้งใจ — insert_step กับ delete_flow
-// ก็ไม่ cascade เหมือนกัน (ขยับ index ทิ้งไว้เฉย ๆ) ทำที่นี่ที่เดียวจะกลายเป็นพฤติกรรมที่ไม่สม่ำเสมอ
-// แทนที่ด้วยการให้ GET /routing_machine_config ส่ง wip_refs ไปให้ UI เตือนก่อนกด
-// ต้องมาก่อน /:item_id (เป็นคนละ method อยู่แล้ว แต่วางตามกติกา literal-ก่อน-param ของโปรเจกต์)
+// POST /api/routing_config/reorder — บันทึกลำดับ step/flow ที่จัดไว้ทั้งรุ่นในครั้งเดียว (ไม่มีต้นฉบับใน Python)
+// body: { model, flows: [{ flow_index, steps: [{ step_index, step_name }] }], dry_run } — เลขเดิม เรียงตามลำดับใหม่
+// แทน /routing_config/move ที่สลับทีละคู่และปล่อยให้จุดเริ่ม WIP ของ order ชี้ผิดขั้น:
+// ตัวนี้ปรับ orders.wip_* ตามให้ใน transaction เดียวกัน (Korn อนุมัติ 2026-12-24) · dry_run = บอกว่ากระทบใบไหน
+// ⚠️ insert_step / delete_flow / ลบ step ยังไม่ปรับ orders.wip_* เหมือนเดิม
 // ================================================================
-router.post('/routing_config/move', verifyToken, writeRoles, markEditOnSuccess, async (req, res) => {
+const values = (rows) => ({
+  sql: rows.map((r, i) => `(${r.map((_, k) => `@v${i}_${k}`).join(', ')})`).join(', '),
+  params: Object.fromEntries(rows.flatMap((r, i) => r.map((v, k) => [`v${i}_${k}`, v]))),
+});
+
+router.post('/routing_config/reorder', verifyToken, writeRoles, async (req, res) => {
   try {
-    const parsed = parseMoveRequest(req.body);
+    const parsed = parseReorder(req.body);
     if (!parsed.ok) return res.status(400).json({ message: parsed.error });
-    const { model, level, flowIndex, stepIndex, direction } = parsed.value;
+    const { model, flows } = parsed.value;
+    const dryRun = req.body.dry_run === true;
+    const hasLock = (await query("SELECT COL_LENGTH('orders','flow_locked') AS c"))[0].c != null;
 
-    const isFlow = level === 'flow';
-    const column = isFlow ? 'flow_index' : 'step_index';
-    const current = isFlow ? flowIndex : stepIndex;
+    const result = await transaction(async (t) => {
+      const plan = planReorder(flows, await t.query(
+        'SELECT flow_index, step_index, step_name FROM routing_config WITH (UPDLOCK, HOLDLOCK) WHERE model = @model', { model }));
+      if (!plan.ok) return { status: plan.stale ? 409 : 400, message: plan.error };
 
-    await transaction(async (t) => {
-      // อ่านลำดับที่ "มีอยู่จริง" ก่อน แล้วหาตัวข้างเคียงจากลิสต์นั้น — ห้ามคิดเป็น current ± 1
-      // เพราะ index ในข้อมูลจริงกระโดดได้ (พิมพ์เองได้ + delete_flow/insert_step ขยับเลขไปมา)
-      const rows = isFlow
-        ? await t.query('SELECT DISTINCT flow_index FROM routing_config WHERE model = @model', { model })
-        : await t.query(
-            'SELECT DISTINCT step_index FROM routing_config WHERE model = @model AND flow_index = @flow',
-            { model, flow: flowIndex }
-          );
-      const indices = sortedIndicesFromRows(rows, column);
-      const target = neighborIndex(indices, current, direction);
-      if (target === null) {
-        const err = new Error('เลื่อนต่อไม่ได้ อยู่สุดลำดับแล้ว (หรือข้อมูลเปลี่ยนไปแล้ว กรุณารีเฟรช)');
-        err.expose = true;
-        err.status = 400;
-        throw err;
-      }
+      const orders = await t.query(
+        `SELECT id, batch, plan_mode, wip_flow_index, wip_start_step_index, wip_machine${hasLock ? ', flow_locked' : ''}
+           FROM orders WHERE model = @model AND is_deleted != 1`, { model });
+      const wip = orders.map((o) => ({ o, w: remapWip(o, plan.flowMap) })).filter((x) => x.w);
+      // ใบที่ปิดแล้วก็ปรับเลขตาม (เผื่อเปิดกลับ) แต่ไม่ต้องรายงาน — ไม่อยู่ในแผน
+      const changes = wip.filter(({ o }) => o.plan_mode !== 'COMPLETED')
+        .map(({ o, w }) => ({ batch: o.batch, from_step: w.from_step, to_step: w.to_step, redo: w.redo }));
+      if (dryRun) return { changes };
 
-      // สลับด้วย CASE ครั้งเดียวต่อตาราง — ไม่ต้องพักค่าไว้ที่ index ชั่วคราว
-      const scope = isFlow
-        ? `WHERE model = @model AND flow_index IN (@a, @b)`
-        : `WHERE model = @model AND flow_index = @flow AND step_index IN (@a, @b)`;
-      const params = isFlow
-        ? { model, a: current, b: target }
-        : { model, flow: flowIndex, a: current, b: target };
-      const swap = `SET ${column} = CASE WHEN ${column} = @a THEN @b ELSE @a END`;
-
+      // UPDATE เดียวต่อตาราง = สลับพร้อมกันทั้งชุด ไม่ต้องพักเลขชั่วคราว
       // routing_config กับ machine_config ต้องขยับพร้อมกัน ไม่งั้นเครื่องหลุดจาก step ของตัวเอง
-      await t.query(`UPDATE routing_config ${swap} ${scope}`, params);
-      await t.query(`UPDATE machine_config ${swap} ${scope}`, params);
+      if (plan.stepMoves.length > 0) {
+        const v = values(plan.stepMoves.map((m) => [m.flow, m.from, m.to]));
+        for (const table of ['routing_config', 'machine_config']) {
+          await t.query(`UPDATE x SET step_index = v.t FROM ${table} x JOIN (VALUES ${v.sql}) v(fl, f, t)
+                           ON x.flow_index = v.fl AND x.step_index = v.f WHERE x.model = @model`, { model, ...v.params });
+        }
+      }
+      if (plan.flowMoves.length > 0) {
+        const v = values(plan.flowMoves.map((m) => [m.from, m.to]));
+        for (const table of ['routing_config', 'machine_config']) {
+          await t.query(`UPDATE x SET flow_index = v.t FROM ${table} x JOIN (VALUES ${v.sql}) v(f, t)
+                           ON x.flow_index = v.f WHERE x.model = @model`, { model, ...v.params });
+        }
+      }
+      for (const { o, w } of wip) {
+        await t.query(
+          `UPDATE orders SET wip_flow_index = @f, wip_start_step_index = @s
+                  ${w.clear ? ', wip_finish_date = NULL, wip_machine = NULL' : ''}${hasLock && w.lock ? ', flow_locked = 1' : ''}
+            WHERE id = @id`, { f: w.flow, s: w.start, id: o.id });
+      }
+      return { changes, saved: true };
     });
 
-    res.json({ message: level === 'flow' ? 'เลื่อนลำดับ Flow แล้ว' : 'เลื่อนลำดับ Step แล้ว' });
+    if (result.status) return res.status(result.status).json({ message: result.message });
+    if (result.saved) timestamps.markEdit();
+    res.json({ message: 'บันทึกลำดับแล้ว', wip_changes: result.changes });
   } catch (err) {
     sendError(req, res, err);
   }

@@ -7,7 +7,7 @@
 //                 handling_time?, is_active? }]                        (+ machine_config_jig)
 //
 // ⚠️ **ไม่รับเลข flow_index / step_index / alternative_index** โดยตั้งใจ
-// ลำดับขั้นถูกจัดการด้วย /routing_config/move และ insert_step/insert_alt ซึ่งขยับเลขของ
+// ลำดับขั้นถูกจัดการด้วย /routing_config/reorder และ insert_step/insert_alt ซึ่งขยับเลขของ
 // สองตารางให้พร้อมกันใน transaction เดียว ถ้าเปิดให้ตารางนี้พิมพ์เลขเองได้อีกทาง
 // เลขของ routing_config กับ machine_config จะหลุดจากกัน = เกิดแถว orphan เพิ่มขึ้นเรื่อย ๆ
 // (การซ่อม orphan ที่มีอยู่แล้วยังทำผ่านไดอะล็อกแก้ทีละแถวเหมือนเดิม)
