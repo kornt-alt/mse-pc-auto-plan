@@ -141,7 +141,7 @@ export const toCellsPayload = (selection = [], value) =>
 // ⚠️ ตัวเลขนี้ก๊อปมาจาก backend/utils/calendarCells.js (`MAX_CELLS`) — แก้ที่นั่นแล้วต้องแก้ที่นี่ด้วย
 // (กฎเดียวกับ IDENTIFIER_RE ที่ซ้ำสองฝั่ง) เกินเพดาน backend ตอบ 400 แล้วทิ้งทั้งก้อน ไม่ได้ตัดให้
 // ฝั่งนี้จึงต้องกันไว้ก่อนยิง ไม่ใช่รอ error กลับมา
-export const MAX_CELLS_PER_REQUEST = 1000;
+export const MAX_CELLS_PER_REQUEST = 20000;
 
 // เพดานความกว้างของช่วงวัน — กันเลือก 2020→2030 แล้วกางเป็นหมื่นช่องใส่ memory ก่อนจะรู้ตัวว่าเกิน
 export const MAX_RANGE_DAYS = 366;

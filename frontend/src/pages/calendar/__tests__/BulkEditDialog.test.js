@@ -133,13 +133,24 @@ describe('กันไว้ก่อนยิง API', () => {
 
   test('เกินเพดานช่องต่อคำขอ → บอกจำนวนจริง ไม่ปล่อยให้ backend ตอบ 400', () => {
     const { onSubmit } = setup({
-      activeMachines: Array.from({ length: 11 }, (_, i) => `M${i}`),
+      activeMachines: Array.from({ length: 60 }, (_, i) => `M${i}`),
       holidayDates: new Set(),
     });
-    setRange('2026-01-01', '2026-06-30'); // 11 × 181 = 1991 ช่อง
+    setRange('2026-01-01', '2026-12-31'); // 60 × 365 = 21900 ช่อง
     save();
-    expect(screen.getByText(/1991 ช่อง เกิน 1000/)).toBeInTheDocument();
+    expect(screen.getByText(/21900 ช่อง เกิน 20000/)).toBeInTheDocument();
     expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  test('ทุกเครื่องทั้งปี (32 เครื่อง) ส่งได้ในครั้งเดียว', () => {
+    const { onSubmit } = setup({
+      activeMachines: Array.from({ length: 32 }, (_, i) => `M${i}`),
+      holidayDates: new Set(),
+    });
+    setRange('2026-01-01', '2026-12-31');
+    save();
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onSubmit.mock.calls[0][0]).toHaveLength(32 * 365);
   });
 
   test('ช่วงกว้างเกิน 366 วัน → เตือนตั้งแต่ยังไม่กดบันทึก', () => {

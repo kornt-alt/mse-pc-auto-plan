@@ -6,9 +6,10 @@
 //   PUT /calendar/bulk_update  เป็น UPDATE … WHERE date BETWEEN — insert ไม่ได้
 // ฉะนั้น route ที่ใช้ไฟล์นี้เป็น upsert (มีแถว = UPDATE, ไม่มี = INSERT)
 
-// เพดานจำนวนช่องต่อครั้ง — ของจริงสูงสุดคือ (จำนวนเครื่อง × วันในเดือน) ≈ 341
+// เพดานจำนวนช่องต่อครั้ง — ของจริงสูงสุดคือทุกเครื่องทั้งปี (32 เครื่อง × 366 วัน = 11,712)
 // ตั้งไว้กัน payload หลุดโลกเท่านั้น ไม่ใช่กติกาทางธุรกิจ
-const MAX_CELLS = 1000;
+// ⚠️ เพิ่มค่านี้ต้องดูเพดาน JSON ของ /api/calendar/cells ใน index.js ด้วย (และสำเนาใน calendarMatrix.js)
+const MAX_CELLS = 20000;
 
 // วันที่ทั้งระบบเป็นสตริง 'YYYY-MM-DD' zero-padded เทียบแบบ lexicographic — รับเฉพาะรูปนี้
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;

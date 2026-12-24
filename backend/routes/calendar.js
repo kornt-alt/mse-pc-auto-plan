@@ -5,9 +5,10 @@
 const express = require('express');
 const { query, execute, transaction } = require('../db/pool');
 const { bulkInsert } = require('../db/bulk');
+const { writeCells } = require('../services/calendarWrite');
 const { verifyToken, requireRole } = require('../middleware/auth');
 const { sendError } = require('../middleware/errorHandler');
-const { normalizeCells, cellKey, dateRange, splitByExisting } = require('../utils/calendarCells');
+const { normalizeCells } = require('../utils/calendarCells');
 const { dateOnly } = require('../utils/dates');
 const { markEditOnSuccess } = require('../middleware/markEdit');
 
@@ -52,38 +53,13 @@ router.put('/calendar/cells', verifyToken, writeRoles, markEditOnSuccess, async 
     const { cells, error } = normalizeCells(req.body && req.body.cells);
     if (error) return res.status(400).json({ message: error });
 
-    const { min, max } = dateRange(cells);
-
     // ⚠️ อ่านแถวเดิม **ในทรานแซกชันเดียวกับที่เขียน** ต่างจากต้นแบบใน uploads.js (upsert ทั้งไฟล์
     // ที่ไม่มีใครรันพร้อมกัน) — ที่นี่ planner สองคนแก้เดือนเดียวกันพร้อมกันเป็นเรื่องปกติ ถ้าอ่านนอก
     // ทรานแซกชันแล้วมีคนกด "สร้างปฏิทิน" คั่นกลาง INSERT ของเราจะได้ (machine,date) ซ้ำ = ความจุ
     // ของเครื่องวันนั้นถูกนับสองเท่าในตัว scheduler แบบเงียบ ๆ
     // หมายเหตุ: การย้ายเข้ามาแค่บีบช่องให้แคบลง ไม่ได้ปิดสนิท — ปิดจริงต้องมี UNIQUE INDEX
     // บน (machine, date) ซึ่งเป็น DDL ที่ผู้ใช้ต้องรันเอง (เสนอไว้ใน CHANGELOG.md)
-    const result = await transaction(async (t) => {
-      const existing = await t.query(
-        'SELECT machine, date FROM calendar_config WHERE date >= @s AND date <= @e',
-        { s: min, e: max }
-      );
-      const existingSet = new Set(
-        existing.map((r) => cellKey(String(r.machine ?? '').trim(), String(r.date ?? '').trim()))
-      );
-      const { toInsert, toUpdate } = splitByExisting(cells, existingSet);
-
-      await bulkInsert(
-        t,
-        'calendar_config',
-        ['machine', 'date', 'available_time'],
-        toInsert.map((c) => [c.machine, c.date, c.available_time])
-      );
-      for (const c of toUpdate) {
-        await t.query(
-          'UPDATE calendar_config SET available_time = @time WHERE machine = @m AND date = @d',
-          { time: c.available_time, m: c.machine, d: c.date }
-        );
-      }
-      return { inserted: toInsert.length, updated: toUpdate.length };
-    });
+    const result = await transaction((t) => writeCells(t, cells));
 
     res.json({ message: 'Cells updated', ...result });
   } catch (err) {
@@ -214,7 +190,9 @@ router.post('/holiday', verifyToken, writeRoles, async (req, res) => {
 router.get('/holiday', verifyToken, readRoles, async (req, res) => {
   try {
     const holidays = await query('SELECT id, date, description FROM master_holidays ORDER BY date');
-    res.json(holidays);
+    // FIX: คอลัมน์ DATE → driver คืน Date object → JSON เป็น '2026-12-05T00:00:00.000Z' หน้าปฏิทินเทียบกับ
+    // 'YYYY-MM-DD' จึงไม่เคยตรง (ไม่ไฮไลต์วันหยุด และตั้งค่าแบบกลุ่มไม่ข้ามวันหยุด)
+    res.json(holidays.map((h) => ({ ...h, date: dateOnly(h.date) })));
   } catch (err) {
     sendError(req, res, err);
   }

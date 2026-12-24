@@ -18,6 +18,8 @@ app.set('trust proxy', true);
 // การ์ด Hana ส่ง order ได้ถึง 5000 ใบใน JSON เดียว (เช็ค order เดิม / อัปเดตที่ติ๊ก) — เกินเพดาน 100kb ของ
 // express.json() ปกติ จึงให้สอง path นี้ parse ก่อนด้วยเพดานใหญ่กว่า (ตัว global จะข้ามเพราะ body ถูกอ่านแล้ว)
 app.use(['/api/upload/orders/existing', '/api/upload/orders/refresh'], express.json({ limit: '5mb' }));
+// ตั้งค่าปฏิทินแบบกลุ่มส่งได้ถึง 20,000 ช่อง (utils/calendarCells.js MAX_CELLS)
+app.use('/api/calendar/cells', express.json({ limit: '5mb' }));
 app.use(express.json());
 
 // CORS: production ไม่ต้องใช้เลย (หน้าเว็บกับ API อยู่ origin เดียวกันผ่าน IIS) จึง **ปิดเป็น default**
