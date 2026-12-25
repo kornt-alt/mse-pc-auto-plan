@@ -283,9 +283,9 @@ const NewModelWizardDialog = ({ show, initialModelName, machines, onHide, onSucc
                 <i className="bi bi-plus-lg me-1" aria-hidden="true" /> เพิ่มแถว
               </Button>
             </div>
-            <div style={{ maxHeight: 260, overflowY: 'auto' }}>
+            <div className="mc-freeze" style={{ maxHeight: 260 }}>
               <Table size="sm" bordered className="align-middle">
-                <thead className="table-light">
+                <thead>
                   <tr>
                     <th style={{ width: 45 }}>Flow</th>
                     <th style={{ width: 45 }}>Step</th>
@@ -356,9 +356,9 @@ const NewModelWizardDialog = ({ show, initialModelName, machines, onHide, onSucc
                 <i className="bi bi-plus-lg me-1" aria-hidden="true" /> เพิ่มแถว
               </Button>
             </div>
-            <div style={{ maxHeight: 260, overflowY: 'auto' }}>
+            <div className="mc-freeze" style={{ maxHeight: 260 }}>
               <Table size="sm" bordered className="align-middle">
-                <thead className="table-light">
+                <thead>
                   <tr>
                     <th style={{ width: 40 }}>F</th>
                     <th style={{ width: 40 }}>S</th>

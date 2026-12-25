@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
-import { Card, Form, Button, Alert, Spinner, InputGroup } from 'react-bootstrap';
+import { Container, Card, Form, Button, Alert, Spinner, InputGroup } from 'react-bootstrap';
 import { apiCall } from '../../api/client';
+import BrandLogo from '../layout/BrandLogo';
+import { landingPath } from '../layout/menu';
 import useScanInput from '../shared/useScanInput';
 import useCardScan from '../shared/useCardScan';
 
@@ -20,6 +22,7 @@ const Login = () => {
   const loading = Boolean(busy);
   const navigate = useNavigate();
   const location = useLocation();
+  // มาจากหน้าไหนกลับไปหน้านั้น · เปิดหน้า login ตรง ๆ (หรือมาจาก /) = ไปหน้างานหลักของ role เลย
   const from = location.state?.from?.pathname || '/';
 
   const handleInputChange = (e) => {
@@ -37,7 +40,7 @@ const Login = () => {
     (data, target) => {
       localStorage.setItem('token', data.token);
       localStorage.setItem('user', JSON.stringify(data.user));
-      navigate(target, { replace: true });
+      navigate(target === '/' ? landingPath(data.user?.role) : target, { replace: true });
     },
     [navigate]
   );
@@ -129,28 +132,14 @@ const Login = () => {
   };
 
   return (
-    <div
-      className="d-flex align-items-center justify-content-center p-4"
-      style={{ minHeight: '100vh', backgroundColor: 'var(--mse-canvas)' }}
-    >
-      <Card className="w-100 shadow" style={{ maxWidth: '400px' }}>
-        <div
-          className="text-center text-white px-4 py-4"
-          style={{
-            backgroundColor: 'var(--mse-primary)',
-            borderTopLeftRadius: 'var(--mse-radius)',
-            borderTopRightRadius: 'var(--mse-radius)',
-          }}
-        >
-          <i className="bi bi-building-gear" style={{ fontSize: '2.75rem' }} aria-hidden="true" />
-          <h1 className="fw-bold mb-0 mt-2" style={{ fontSize: 'var(--fs-page)' }}>
-            MSE Auto Plan
-          </h1>
-          <p className="mb-0 small" style={{ opacity: 0.85 }}>
-            ระบบวางแผนการผลิต
-          </p>
-        </div>
+    <Container className="mc-auth">
+      <Card className="w-100" style={{ maxWidth: '420px' }}>
         <Card.Body className="p-4">
+          <div className="mc-auth__head">
+            <BrandLogo />
+            <h2 className="h4">MSE Auto Plan</h2>
+            <span className="text-muted small">ระบบวางแผนการผลิต</span>
+          </div>
 
           {error && (
             <Alert variant="danger" className="d-flex align-items-center py-2">
@@ -322,7 +311,7 @@ const Login = () => {
           )}
         </Card.Body>
       </Card>
-    </div>
+    </Container>
   );
 };
 

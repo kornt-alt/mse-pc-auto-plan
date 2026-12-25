@@ -3,8 +3,18 @@ import PropTypes from 'prop-types';
 import { Form, Button, Spinner } from 'react-bootstrap';
 import ToastHost, { useToast } from '../../components/shared/ToastHost';
 import { apiCall } from '../../api/client';
+import { FilterBar, useDataTable } from '../../components/table/useDataTable';
+import { NoMatchRow } from '../../components/shared/useListTable';
 import { ReportActions, PrintHeader } from '../../components/report';
 import { exportWorkbook, stampedFilename } from '../../utils/xlsxExport';
+
+const COLS = {
+  description: { label: 'Description', get: (r) => r.description },
+  model: { label: 'Model', get: (r) => r.model },
+  batch: { label: 'Batch', get: (r) => r.batch },
+  step: { label: 'Step', get: (r) => r.step },
+  qty: { label: 'Qty', get: (r) => Number(r.qty) || 0 },
+};
 
 // WIP ค้นหารายการ — port จาก wip_screen_batch.dart (ปรับหน้าตาเข้าชุดหน้ารายงาน + Excel/พิมพ์ 2026-09-25)
 const SearchTab = ({ today }) => {
@@ -15,6 +25,8 @@ const SearchTab = ({ today }) => {
   const [loading, setLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
   const { toast, showToast, hideToast } = useToast();
+
+  const dt = useDataTable(wipData, COLS);
 
   useEffect(() => {
     apiCall('/wip/options')
@@ -52,8 +64,9 @@ const SearchTab = ({ today }) => {
   const filters = [
     searchDesc.trim() ? `Description/Model "${searchDesc.trim()}"` : null,
     searchBatch.trim() ? `Batch "${searchBatch.trim()}"` : null,
+    dt.filterText,
   ].filter(Boolean).join(' · ') || 'ทั้งหมด';
-  const totalQty = wipData.reduce((s, r) => s + (Number(r.qty) || 0), 0);
+  const totalQty = dt.rows.reduce((s, r) => s + (Number(r.qty) || 0), 0);
 
   const handleExport = () => exportWorkbook(stampedFilename('wip_search', today), [{
     name: 'WIP',
@@ -64,7 +77,7 @@ const SearchTab = ({ today }) => {
       { key: 'step', label: 'Step' },
       { key: 'qty', label: 'Qty' },
     ],
-    rows: wipData,
+    rows: dt.rows,
   }], { title: 'WIP — ผลการค้นหา', filters, asOf: today });
 
   return (
@@ -108,20 +121,22 @@ const SearchTab = ({ today }) => {
         <div className="empty-state"><i className="bi bi-inbox" aria-hidden="true" /><div>ไม่พบข้อมูลที่ค้นหา</div></div>
       ) : (
         <>
-          <div className="rpt-note">{wipData.length} รายการ · รวม {Math.trunc(totalQty).toLocaleString()} ชิ้น</div>
+          <div className="rpt-note">{dt.rows.length} รายการ · รวม {Math.trunc(totalQty).toLocaleString()} ชิ้น</div>
+          <FilterBar dt={dt} />
           <div className="rpt-wrap">
             <table className="rpt-table">
               <thead>
                 <tr>
-                  <th style={{ minWidth: 200 }}>Description</th>
-                  <th style={{ minWidth: 120 }}>Model</th>
-                  <th style={{ minWidth: 120 }}>Batch</th>
-                  <th style={{ minWidth: 140 }}>Step</th>
-                  <th className="text-end" style={{ minWidth: 70 }}>Qty</th>
+                  {dt.th('description', 'Description', { style: { minWidth: 200 } })}
+                  {dt.th('model', 'Model', { style: { minWidth: 120 } })}
+                  {dt.th('batch', 'Batch', { style: { minWidth: 120 } })}
+                  {dt.th('step', 'Step', { style: { minWidth: 140 } })}
+                  {dt.th('qty', 'Qty', { className: 'text-end', style: { minWidth: 85 } })}
                 </tr>
               </thead>
               <tbody>
-                {wipData.map((row, i) => (
+                {dt.rows.length === 0 && <NoMatchRow colSpan={5} onClear={dt.clear} />}
+                {dt.rows.map((row, i) => (
                   <tr key={i}>
                     <td>{row.description}</td>
                     <td>{row.model}</td>

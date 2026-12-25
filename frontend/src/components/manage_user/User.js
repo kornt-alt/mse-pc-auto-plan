@@ -16,8 +16,8 @@ import { apiCall } from '../../api/client';
 import PageHeader from '../shared/PageHeader';
 import ConfirmModal from '../shared/ConfirmModal';
 import useCardScan from '../shared/useCardScan';
-import useTableFilter from '../shared/useTableFilter';
-import TableFilterBar from '../shared/TableFilterBar';
+import useListTable, { SearchBox, NoMatchRow } from '../shared/useListTable';
+import { FilterBar } from '../table/useDataTable';
 import TablePagination from '../shared/TablePagination';
 
 // MC = Material Control (แก้วัน material / Mat'l / Issue ได้ ต้องตรงกับ VALID_ROLES ใน backend/routes/users.js)
@@ -59,33 +59,17 @@ const StatusChip = ({ user }) => {
   return <span className={`chip ${STATUS_CHIP[label]}`}>{label}</span>;
 };
 
-// ตัวเลือกที่ต้องมีครบเสมอ (สถานะ/Role/บัตร) เขียนไว้ตรง ๆ — ถ้าไล่จากข้อมูล
-// ตัวเลือกที่ยังไม่มีใครตรงจะหายไป (ไม่มีใครถูกปฏิเสธ = เลือก "ปฏิเสธแล้ว" ไม่ได้)
-// ส่วน "แผนก" ปล่อยให้ไล่จากข้อมูลเอง เพราะแถวเก่าอาจมีค่านอกเหนือจาก 3 ตัวในฟอร์ม
-const FILTER_FIELDS = [
-  { key: 'username', label: 'Username', type: 'text', width: 150 },
-  { key: 'full_name', label: 'ชื่อ-นามสกุล', type: 'text', width: 180 },
-  { key: 'employee_code', label: 'รหัสพนักงาน', type: 'text', width: 140 },
-  { key: 'email', label: 'อีเมล', type: 'text', width: 180 },
-  { key: 'department', label: 'แผนก', type: 'select', width: 140 },
-  { key: 'role', label: 'Role', type: 'select', options: ROLES, width: 130 },
-  {
-    key: 'status_label',
-    label: 'สถานะ',
-    type: 'select',
-    options: [PENDING, 'ใช้งานอยู่', 'ระงับ', 'ปฏิเสธแล้ว'],
-    value: statusLabel,
-    width: 140,
-  },
-  {
-    key: 'card',
-    label: 'บัตร',
-    type: 'select',
-    options: ['มีบัตร', 'ไม่มีบัตร'],
-    value: (u) => (u.card_uid ? 'มีบัตร' : 'ไม่มีบัตร'),
-    width: 130,
-  },
-];
+const COLS = {
+  username: { get: (u) => u.username },
+  full_name: { get: (u) => u.full_name },
+  employee_code: { get: (u) => u.employee_code },
+  department: { get: (u) => u.department },
+  email: { get: (u) => u.email },
+  card: { get: (u) => (u.card_uid ? 'มีบัตร' : 'ไม่มีบัตร') },
+  role: { get: (u) => u.role },
+  status: { get: statusLabel },
+};
+const LIST_OPTS = { search: (u) => [u.username, u.full_name, u.employee_code, u.email, u.department] };
 
 const User = () => {
   const [users, setUsers] = useState([]);
@@ -122,7 +106,15 @@ const User = () => {
     [users]
   );
 
-  const table = useTableFilter(users, FILTER_FIELDS, { pageSize: 20 });
+  // กดป้าย "รออนุมัติ" = ดูเฉพาะงานค้าง (กดซ้ำยกเลิก) — ไม่มีใครค้างแล้วเลิกกรองเอง ไม่ให้เหลือหน้าเปล่า
+  const [pendingOnly, setPendingOnly] = useState(false);
+  const showPending = pendingOnly && pendingCount > 0;
+  const shownUsers = useMemo(
+    () => (showPending ? users.filter((u) => u.status === 'PENDING') : users),
+    [users, showPending]
+  );
+  const table = useListTable(shownUsers, COLS, LIST_OPTS);
+  const clearAll = () => { setPendingOnly(false); table.clearAll(); };
 
   const setField = (name, value) => setForm((prev) => ({ ...prev, [name]: value }));
 
@@ -239,14 +231,14 @@ const User = () => {
         subtitle="อนุมัติคำขอ กำหนดสิทธิ์ และลงทะเบียนบัตรเข้าใช้งาน"
         status={
           pendingCount > 0 ? (
-            // กดแล้วกรองเฉพาะที่รออนุมัติ — แทนสวิตช์เดิมที่ถอดออกไปเพราะฟิลเตอร์สถานะครอบคลุมแล้ว
             <Button
-              variant="warning"
+              variant={showPending ? 'primary' : 'warning'}
               size="sm"
               className="py-0"
-              title="กรองเฉพาะที่รออนุมัติ"
+              title={showPending ? 'กดเพื่อดูทุกคน' : 'กรองเฉพาะที่รออนุมัติ'}
+              aria-pressed={showPending}
               aria-label={`กรองเฉพาะผู้ใช้ที่รออนุมัติ ${pendingCount} คน`}
-              onClick={() => table.setFilter('status_label', PENDING)}
+              onClick={() => setPendingOnly((v) => !v)}
             >
               รออนุมัติ {pendingCount} คน
             </Button>
@@ -259,15 +251,10 @@ const User = () => {
         }
       />
 
-      <TableFilterBar
-        id="user-filter"
-        fields={FILTER_FIELDS}
-        filters={table.filters}
-        options={table.options}
-        activeCount={table.activeCount}
-        onChange={table.setFilter}
-        onReset={table.resetFilters}
-      />
+      <div className="mb-2">
+        <SearchBox value={table.q} onChange={table.setQ} placeholder="ค้นหาชื่อ / Username / รหัสพนักงาน / อีเมล" maxWidth={420} />
+      </div>
+      <FilterBar dt={table.dt} />
 
       {error && <Alert variant="danger">{error}</Alert>}
 
@@ -275,43 +262,30 @@ const User = () => {
         <div className="text-center py-5">
           <Spinner animation="border" />
         </div>
-      ) : table.rows.length === 0 ? (
+      ) : users.length === 0 ? (
         <div className="empty-state">
           <i className="bi bi-people" aria-hidden="true" />
-          {table.activeCount > 0 ? (
-            <>
-              <div>ไม่มีผู้ใช้ตรงกับฟิลเตอร์ที่เลือก</div>
-              <Button
-                size="sm"
-                variant="outline-secondary"
-                className="mt-2"
-                onClick={table.resetFilters}
-              >
-                <i className="bi bi-x-circle me-1" aria-hidden="true" />
-                ล้างฟิลเตอร์
-              </Button>
-            </>
-          ) : (
-            <div>ยังไม่มีผู้ใช้ในระบบ</div>
-          )}
+          <div>ยังไม่มีผู้ใช้ในระบบ</div>
         </div>
       ) : (
         <>
-        <Table striped bordered hover responsive>
+        <div className="mc-freeze mc-freeze--wide">
+        <Table bordered hover className="align-middle">
           <thead>
             <tr>
-              <th>Username</th>
-              <th>ชื่อ-นามสกุล</th>
-              <th>รหัสพนักงาน</th>
-              <th>แผนก</th>
-              <th>อีเมล</th>
-              <th>บัตร</th>
-              <th>Role</th>
-              <th>สถานะ</th>
+              {table.dt.th('username', 'Username')}
+              {table.dt.th('full_name', 'ชื่อ-นามสกุล')}
+              {table.dt.th('employee_code', 'รหัสพนักงาน')}
+              {table.dt.th('department', 'แผนก')}
+              {table.dt.th('email', 'อีเมล')}
+              {table.dt.th('card', 'บัตร', { className: 'text-center' })}
+              {table.dt.th('role', 'Role')}
+              {table.dt.th('status', 'สถานะ')}
               <th style={{ width: 150 }}></th>
             </tr>
           </thead>
           <tbody>
+            {table.rows.length === 0 && <NoMatchRow colSpan={9} onClear={clearAll} />}
             {table.rows.map((u) => (
               <tr key={u.id}>
                 <td className="num">{u.username}</td>
@@ -379,18 +353,11 @@ const User = () => {
             ))}
           </tbody>
         </Table>
+        </div>
         <TablePagination
           id="user"
           unit="คน"
-          page={table.page}
-          pageCount={table.pageCount}
-          pageSize={table.pageSize}
-          onPageChange={table.setPage}
-          onPageSizeChange={table.setPageSize}
-          from={table.from}
-          to={table.to}
-          filteredCount={table.filteredCount}
-          total={table.total}
+          {...table.pager}
         />
         </>
       )}

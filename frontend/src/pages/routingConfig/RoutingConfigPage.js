@@ -669,7 +669,7 @@ const RoutingConfigPage = () => {
           </Card.Header>
           <Card.Body className="p-0">
             <Table hover className="mb-0 align-middle">
-              <thead className="table-light">
+              <thead>
                 <tr>
                   <th>Model</th>
                   <th>Description</th>
@@ -755,8 +755,7 @@ const RoutingConfigPage = () => {
               {/* แถบบันทึกติดบนสุด — ต้องเห็นตัวนับได้ตลอดโดยไม่ต้องเลื่อนกลับขึ้นมา */}
               {canEdit && (
                 <div
-                  className="d-flex align-items-center gap-2 flex-wrap mb-2 py-2 px-2 bg-body border rounded"
-                  style={{ position: 'sticky', top: 0, zIndex: 3 }}
+                  className="d-flex align-items-center gap-2 flex-wrap mb-2 py-2 px-2 mse-sticky-bar"
                 >
                   <span className="small text-muted">
                     แก้ค่าในช่องได้เลย ช่องที่แก้จะขึ้นสีเหลืองจนกว่าจะกดบันทึก
@@ -812,8 +811,7 @@ const RoutingConfigPage = () => {
             <>
             {canEdit && (
               <div
-                className="d-flex align-items-center gap-2 flex-wrap mb-2 py-2 px-2 bg-body border rounded"
-                style={{ position: 'sticky', top: 0, zIndex: 3 }}
+                className="d-flex align-items-center gap-2 flex-wrap mb-2 py-2 px-2 mse-sticky-bar"
               >
                 <span className="small text-muted">
                   ลากที่ <i className="bi bi-grip-vertical" aria-hidden="true" /> หรือกดลูกศรเพื่อจัดลำดับ

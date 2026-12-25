@@ -10,7 +10,7 @@ const DATE_FILTER_FIELDS = [
   { key: 'due_date', label: 'Due Date', presence: false },
   { key: 'material_ready_date', label: 'Material', presence: true },
   { key: 'confirm_reply_date', label: 'Confirm', presence: true },
-  { key: 'issue_date', label: 'Issue', presence: true },
+  { key: 'issue_date', label: 'JOB&MR DATE', presence: true },
   { key: 'start_date', label: 'Start', presence: false },
   { key: 'fg_date', label: 'FG', presence: false },
 ];

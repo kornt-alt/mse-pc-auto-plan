@@ -86,7 +86,7 @@ export const materialSheet = (rows) => ({
     { key: 'qty', label: 'Qty' },
     { key: 'startDate', label: 'Start (plan)' },
     { key: 'daysToStart', label: 'Days to start' },
-    { key: 'issueDate', label: 'Issue date' },
+    { key: 'issueDate', label: 'JOB&MR DATE' },
     { key: 'materialDate', label: "Mat'l date" },
     { key: 'mat', label: "Mat'l status", value: (r) => matStatus(r).label },
     { key: 'dueDate', label: 'Due' },

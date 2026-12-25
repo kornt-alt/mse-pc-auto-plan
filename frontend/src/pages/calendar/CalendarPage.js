@@ -477,7 +477,7 @@ const CalendarPage = () => {
           <div
             className="d-flex align-items-center justify-content-center"
             style={{
-              position: 'absolute', inset: 0, background: 'rgba(255,255,255,0.6)', minHeight: 120,
+              position: 'absolute', inset: 0, background: 'color-mix(in srgb, var(--mc-surface) 60%, transparent)', minHeight: 120,
               zIndex: 5,
             }}
           >

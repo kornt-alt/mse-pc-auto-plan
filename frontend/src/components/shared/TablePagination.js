@@ -1,11 +1,11 @@
-// แถบแบ่งหน้าของตารางที่กรองฝั่ง client — คู่กับ useTableFilter
+// แถบแบ่งหน้าของตารางที่กรองฝั่ง client — คู่กับ useListTable
 // รูปแบบปุ่มยกมาจาก pages/wip/SummaryTab.js (ก่อนหน้า/ถัดไป + btn-mse)
 import React from 'react';
 import PropTypes from 'prop-types';
 import { Form, Button } from 'react-bootstrap';
-import { ALL_ROWS } from './useTableFilter';
+import { ALL_ROWS } from './useListTable';
 
-const PAGE_SIZE_OPTIONS = [10, 20, 50];
+const PAGE_SIZE_OPTIONS = [20, 50, 100];
 
 const TablePagination = ({
   id,

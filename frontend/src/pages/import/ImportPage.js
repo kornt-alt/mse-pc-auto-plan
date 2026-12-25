@@ -49,7 +49,7 @@ const UPLOAD_ROWS = [
   },
   {
     endpoint: '/upload/issue_date_master',
-    label: 'Issue Date Master',
+    label: 'JOB&MR DATE Master',
     note: 'เพิ่ม/อัปเดตรายตัวตาม model (โมเดลอื่นไม่หาย)',
     template: 'issue_date_master',
     mode: 'upsert',
@@ -71,7 +71,7 @@ const PREVIEW_FIELDS = [
   { key: 'duplicates_in_file', label: 'ตัดแถวซ้ำในไฟล์', color: 'text-muted' },
   { key: 'rejected', label: 'ปัดตก (ไม่ตรงแผน)', color: 'text-danger' },
   // batch ซ้ำในไฟล์แต่ค่าต่าง — ยังถูกเพิ่มทั้งคู่ (policy exact-row) โชว์เฉพาะเมื่อพบ เพื่อเตือน
-  { key: 'same_batch_conflict', label: '⚠ batch ซ้ำในไฟล์ (ค่าต่างกัน)', color: 'text-danger', onlyIfPositive: true },
+  { key: 'same_batch_conflict', label: 'batch ซ้ำในไฟล์ (ค่าต่างกัน)', color: 'text-danger', onlyIfPositive: true },
 ];
 
 export const ImportPreviewSummary = ({ preview }) => {
@@ -218,9 +218,9 @@ const TemplateInfoModal = ({ spec, onHide }) => {
         <p className="text-muted small mb-2">
           หัวคอลัมน์ต้องสะกดตรงตามนี้ (ตัวพิมพ์เล็ก/ใหญ่ต้องตรง) — ช่องที่ไม่จำเป็นเว้นว่างได้
         </p>
-        <div style={{ maxHeight: 320, overflowY: 'auto' }}>
+        <div className="mc-freeze" style={{ maxHeight: 320 }}>
           <Table bordered size="sm" className="align-middle mb-3">
-            <thead className="table-light">
+            <thead>
               <tr>
                 <th>คอลัมน์</th>
                 <th>จำเป็น</th>
@@ -254,7 +254,7 @@ const TemplateInfoModal = ({ spec, onHide }) => {
         <p className="fw-semibold small mb-1">ตัวอย่างแถวข้อมูล</p>
         <div style={{ overflowX: 'auto' }}>
           <Table bordered size="sm" className="align-middle mb-0">
-            <thead className="table-light">
+            <thead>
               <tr>
                 {example.map((c) => (
                   <th key={c.name} className="num small">{c.name}</th>
@@ -443,7 +443,8 @@ const ImportPage = () => {
           </span>
         </Card.Header>
         <Card.Body>
-          <Table size="sm" borderless className="align-middle mb-0">
+          <div className="mc-freeze" style={{ maxHeight: 'none', border: 0 }}>
+          <Table size="sm" borderless className="align-middle mb-0" style={{ minWidth: 760 }}>
             <thead>
               <tr className="text-muted small">
                 <th>ข้อมูล</th>
@@ -467,6 +468,7 @@ const ImportPage = () => {
               ))}
             </tbody>
           </Table>
+          </div>
         </Card.Body>
       </Card>
 
@@ -515,9 +517,9 @@ const ImportPage = () => {
           <p className="text-muted small">
             รายการต่อไปนี้ไม่พบ (batch, step, machine) ใน schedule_results จึงไม่ถูกบันทึก
           </p>
-          <div style={{ maxHeight: 400, overflowY: 'auto' }}>
+          <div className="mc-freeze" style={{ maxHeight: 400 }}>
             <Table bordered size="sm">
-              <thead className="table-light">
+              <thead>
                 <tr>
                   <th>Batch</th>
                   <th>Process Step</th>

@@ -1,18 +1,22 @@
 // WIP สรุปภาพรวม — เดิม port จาก wip_summary_screen.dart (แบ่งหน้า 15 แถวฝั่ง backend)
 // ปรับใหม่ 2026-09-25: โหลดทุกหน้าครั้งเดียว (ทีละ 200 — ดูหัว wipSummary.js) แล้วกรอง/ค้นหา/แบ่งหน้าฝั่ง client
 // เพื่อให้ตัวเลข KPI และ Excel ครอบคลุมทุก batch ไม่ใช่แค่หน้าที่เห็น
+// ตัวกรอง Model (2026-12-25) = กรวยที่หัวคอลัมน์ และกรอง "ก่อน" KPI/สถานะ/ค้นหา — เลือกรุ่นแล้วการ์ดตัวเลขเป็นของรุ่นนั้น
 // ตอนพิมพ์: คอลัมน์ step เยอะเกิน A4 จึงพิมพ์เป็นรายการต่อ batch ("step จำนวน") แทน matrix
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { Form, Button, Spinner } from 'react-bootstrap';
 import { apiCall } from '../../api/client';
 import {
-  WIP_PAGE_SIZE, WIP_FILTERS, wipStatus, collectWipPages, wipTotal, matchesWipFilter,
+  WIP_PAGE_SIZE, WIP_FILTERS, wipStatus, collectWipPages, wipTotal, matchesWipFilter, matchesWipSearch,
   summarizeWip, countWipFilters, wipInline,
 } from './wipSummary';
+import { useDataTable } from '../../components/table/useDataTable';
+import { NoMatchRow } from '../../components/shared/useListTable';
 import { KpiStrip, ReportActions, PrintHeader } from '../../components/report';
 import { exportWorkbook, stampedFilename } from '../../utils/xlsxExport';
 
+const COLS = { model: { label: 'Model', get: (r) => r.model } };
 const VIEW_PAGE = 50;
 const MAX_PAGES = 50; // กันวนไม่จบถ้า backend ตอบ has_next ผิด (50 × 200 = 10,000 batch)
 
@@ -41,13 +45,17 @@ const SummaryTab = ({ today }) => {
 
   useEffect(() => { load(); }, [load]);
 
-  const filtered = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return (rows ?? []).filter((r) => matchesWipFilter(r, statusFilter, today)
-      && (!q || String(r.batch).toLowerCase().includes(q) || String(r.description ?? '').toLowerCase().includes(q)));
-  }, [rows, statusFilter, search, today]);
-  const summary = useMemo(() => summarizeWip(rows ?? [], today), [rows, today]);
-  const counts = useMemo(() => countWipFilters(rows ?? [], today), [rows, today]);
+  const dt = useDataTable(rows, COLS);
+  const modelRows = dt.rows; // แถวของ Model ที่เลือก (ไม่ได้กรอง = ทุก batch)
+  // filterText ด้วย เพราะ resetKey ดูแค่จำนวนค่าที่เลือก — สลับรุ่น A → B ต้องกลับหน้า 1
+  useEffect(() => setPage(1), [dt.resetKey, dt.filterText]);
+
+  const filtered = useMemo(
+    () => modelRows.filter((r) => matchesWipFilter(r, statusFilter, today) && matchesWipSearch(r, search)),
+    [modelRows, statusFilter, search, today],
+  );
+  const summary = useMemo(() => summarizeWip(modelRows, today), [modelRows, today]);
+  const counts = useMemo(() => countWipFilters(modelRows, today), [modelRows, today]);
   // คอลัมน์ step เฉพาะที่มี WIP ในแถวที่กรองแล้ว (ลำดับตาม steps)
   const visibleSteps = useMemo(
     () => steps.filter((s) => filtered.some((r) => r.wips && s in r.wips)),
@@ -59,6 +67,7 @@ const SummaryTab = ({ today }) => {
 
   const filters = [
     statusFilter ? WIP_FILTERS.find((f) => f.id === statusFilter).label : 'ทุกสถานะ',
+    dt.filterText || null,
     search.trim() ? `ค้นหา "${search.trim()}"` : null,
   ].filter(Boolean).join(' · ');
   const title = 'WIP — งานระหว่างผลิตคงค้างรายขั้นตอน';
@@ -68,6 +77,7 @@ const SummaryTab = ({ today }) => {
     header: [
       { key: 'batch', label: 'Batch' },
       { key: 'description', label: 'Description' },
+      { key: 'model', label: 'Model' },
       { key: 'due_date', label: 'Due Date' },
       { key: 'status', label: 'Status', value: (r) => wipStatus(r.due_date, today).label },
       { key: 'qty', label: 'Lot Qty', value: (r) => (r.is_missing_routing ? 'No Routing' : r.qty) },
@@ -114,7 +124,7 @@ const SummaryTab = ({ today }) => {
         <Form.Control
           size="sm"
           style={{ width: 240 }}
-          placeholder="ค้นหา Batch หรือ Description"
+          placeholder="ค้นหา Batch, Description, Model"
           value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1); }}
         />
@@ -131,7 +141,15 @@ const SummaryTab = ({ today }) => {
         </div>
       )}
 
-      {filtered.length === 0 ? (
+      {dt.active > 0 && (
+        <div className="mc-filterbar">
+          <i className="bi bi-funnel-fill" aria-hidden="true" />
+          <span>{dt.filterText} · {modelRows.length.toLocaleString()} batch — ตัวเลขสรุปด้านบนเป็นของรุ่นที่เลือก</span>
+          <button type="button" onClick={dt.clear}>ล้างตัวกรอง Model</button>
+        </div>
+      )}
+
+      {filtered.length === 0 && dt.active === 0 ? (
         <div className="empty-state"><i className="bi bi-inbox" aria-hidden="true" /><div>ไม่มีข้อมูล WIP ตามเงื่อนไขนี้</div></div>
       ) : (
         <>
@@ -142,6 +160,7 @@ const SummaryTab = ({ today }) => {
                   <th className="frozen text-center" style={{ left: 0, minWidth: 45 }}>#</th>
                   <th className="frozen frozen-last" style={{ left: 45, minWidth: 120 }}>Batch</th>
                   <th style={{ minWidth: 180 }}>Description</th>
+                  {dt.th('model', 'Model', { style: { minWidth: 130 } })}
                   <th style={{ minWidth: 95 }}>Due Date</th>
                   <th style={{ minWidth: 110 }}>Status</th>
                   <th className="text-end">Lot Qty</th>
@@ -155,6 +174,10 @@ const SummaryTab = ({ today }) => {
                 </tr>
               </thead>
               <tbody>
+                {/* หัวตารางต้องอยู่ต่อเมื่อกรอง Model แล้วไม่เหลือแถว — ไม่งั้นแก้ตัวกรองไม่ได้ */}
+                {filtered.length === 0 && (
+                  <NoMatchRow colSpan={9} onClear={() => { dt.clear(); setSearch(''); setStatusFilter(null); }} />
+                )}
                 {pageRows.map((row, idx) => {
                   const st = wipStatus(row.due_date, today);
                   const ng = Math.trunc(Number(row.total_ng) || 0);
@@ -163,6 +186,7 @@ const SummaryTab = ({ today }) => {
                       <td className="frozen text-center text-muted" style={{ left: 0, minWidth: 45 }}>{(page - 1) * VIEW_PAGE + idx + 1}</td>
                       <td className="frozen frozen-last num fw-bold" style={{ left: 45, minWidth: 120 }}>{row.batch}</td>
                       <td className="text-truncate" style={{ maxWidth: 240 }} title={row.description}>{row.description}</td>
+                      <td className="text-nowrap">{row.model}</td>
                       <td className="num">{row.due_date}</td>
                       <td><span className={`chip chip-${st.tone === 'muted' ? 'muted' : st.tone}`}>{st.label}</span></td>
                       <td className="text-end num">
@@ -196,7 +220,7 @@ const SummaryTab = ({ today }) => {
             <table className="rpt-table">
               <thead>
                 <tr>
-                  <th>#</th><th>Batch</th><th>Description</th><th>Due</th><th>Status</th>
+                  <th>#</th><th>Batch</th><th>Description</th><th>Model</th><th>Due</th><th>Status</th>
                   <th>Lot</th><th>NG</th><th>WIP รวม</th><th>WIP ตามขั้นตอน</th>
                 </tr>
               </thead>
@@ -208,6 +232,7 @@ const SummaryTab = ({ today }) => {
                       <td>{idx + 1}</td>
                       <td className="num">{row.batch}</td>
                       <td>{row.description}</td>
+                      <td>{row.model}</td>
                       <td className="num">{row.due_date}</td>
                       <td className={st.tone === 'muted' ? '' : `tone-${st.tone}`}>{st.label}</td>
                       <td className="num">{row.is_missing_routing ? 'No Routing' : String(row.qty)}</td>

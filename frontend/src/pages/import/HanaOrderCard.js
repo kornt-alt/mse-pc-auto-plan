@@ -308,17 +308,17 @@ const HanaOrderCard = ({ busy, resetToken, onImport, onRefresh }) => {
               {stats.dropped > 0 && <Badge bg="secondary">ไม่มีเลข Order {stats.dropped}</Badge>}
               {stats.conflicts > 0 && (
                 <Badge bg="danger" title="batch เดียวกันแต่ข้อมูลไม่ตรงกัน — ระบบเก็บใบแรกไว้">
-                  ⚠ batch ซ้ำแต่ค่าต่าง {stats.conflicts}
+                  batch ซ้ำแต่ค่าต่าง {stats.conflicts}
                 </Badge>
               )}
               {stats.zeroQty > 0 && (
                 <Badge bg="warning" text="dark" title="qty มาจาก TotalOrderQuantity (ยอดสั่งผลิต) — แถวที่เป็น 0 คือ SAP ไม่มียอดสั่ง ควรเช็คก่อนนำเข้า">
-                  ⚠ qty = 0 · {stats.zeroQty.toLocaleString()} ใบ
+                  qty = 0 · {stats.zeroQty.toLocaleString()} ใบ
                 </Badge>
               )}
               {stats.noSlash > 0 && (
                 <Badge bg="warning" text="dark" title='ไม่พบ "/" ใน MaterialDescription — model อาจไม่ตรง'>
-                  ⚠ แยก model ไม่ได้ {stats.noSlash}
+                  แยก model ไม่ได้ {stats.noSlash}
                 </Badge>
               )}
             </div>
@@ -337,9 +337,9 @@ const HanaOrderCard = ({ busy, resetToken, onImport, onRefresh }) => {
               </div>
             )}
 
-            <div style={{ maxHeight: 320, overflowY: 'auto' }}>
+            <div className="mc-freeze" style={{ maxHeight: 320 }}>
               <Table bordered size="sm" className="align-middle mb-1">
-                <thead className="table-light">
+                <thead>
                   <tr>
                     <th className="text-center" style={{ width: 36 }}>
                       <Form.Check

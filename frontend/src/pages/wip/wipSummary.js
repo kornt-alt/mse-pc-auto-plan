@@ -1,7 +1,7 @@
 // wipSummary.js — pure module ของแท็บ WIP "สรุปภาพรวม"
 //
 // input = response ของ GET /wip-summary (backend services/wipCalc.js buildWipSummary):
-//   data: [{ batch, description, due_date, qty, wips: { step: qty }, is_missing_routing, total_ng }]
+//   data: [{ batch, description, model, due_date, qty, wips: { step: qty }, is_missing_routing, total_ng }]
 //   sorted_steps: step ที่มี WIP เรียงตาม step_index — ⚠️ คิดต่อ "หน้า" ที่ขอ ไม่ใช่ทั้งตาราง
 // หน้าจอโหลดทุกหน้า (limit 200 ต่อครั้ง — ห้ามขอก้อนเดียว: backend สร้าง LIKE 1 param ต่อ batch และ SQL Server
 // รับได้ไม่เกิน 2100 params) แล้วรวม sorted_steps ของแต่ละหน้าด้วย mergeStepOrders
@@ -86,6 +86,12 @@ export const matchesWipFilter = (row, id, todayStr) => {
   if (!id) return true;
   if (id === 'no-routing') return !!row.is_missing_routing;
   return wipStatus(row.due_date, todayStr).id === id;
+};
+
+// ช่องค้นหา: Batch / Description / Model (ไม่สนตัวพิมพ์)
+export const matchesWipSearch = (row, text) => {
+  const q = String(text ?? '').trim().toLowerCase();
+  return !q || [row.batch, row.description, row.model].some((v) => String(v ?? '').toLowerCase().includes(q));
 };
 
 export function summarizeWip(rows, todayStr) {

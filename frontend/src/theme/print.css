@@ -21,6 +21,10 @@
 
   /* ส่วนที่ไม่ใช่เนื้อรายงาน — ปุ่มทุกตัวอยู่ในกล่องเหล่านี้อยู่แล้ว
    * ⚠️ ห้ามซ่อน .btn ทั้งหมด: ชื่อเครื่องในแท็บสรุปรายเครื่อง (Plan & Actual) เป็น btn-link — ซ่อนแล้วคอลัมน์ว่าง */
+  .mc-header,
+  .mc-footer,
+  .mc-filterbar,
+  .mc-selection-bar,
   .navbar,
   .nav-tabs,
   .no-print,
@@ -33,6 +37,11 @@
     color: inherit !important;
     text-decoration: none !important;
   }
+
+  /* โครงหน้าเป็น flex บนจอ — ตอนพิมพ์ต้องเป็น block ไม่งั้นตัดหน้า/หัวตารางซ้ำเพี้ยน */
+  body, #root, .mc-main { display: block !important; padding-top: 0 !important; }
+  /* สลับเป็นโหมดสว่างก่อนพิมพ์ (utils/theme.js) — ถ้า transition ค้าง สีจะพิมพ์ออกมาครึ่ง ๆ */
+  *, *::before, *::after { transition: none !important; animation: none !important; }
 
   .print-only { display: block !important; }
 
@@ -67,6 +76,7 @@
 
   /* ตาราง: เลิก scroll/sticky ให้ยาวลงหลายหน้า หัวตารางซ้ำทุกหน้า */
   .rpt-wrap,
+  .mc-freeze,
   .matrix-scroll {
     overflow: visible !important;
     max-height: none !important;
@@ -86,6 +96,10 @@
     min-width: 0 !important;
     max-width: none !important;
   }
+  .mc-freeze thead { position: static !important; box-shadow: none; }
+  /* หัวคอลัมน์เป็นปุ่มเรียง — ตอนพิมพ์ต้องเป็นตัวหนังสือธรรมดา ไม่งั้นหัวที่ซ้ำหน้า 2 เป็นต้นไปว่าง */
+  .mc-th__in, .mc-th__label { display: inline !important; }
+  .mc-th__sort { display: contents !important; } /* ⚠️ Chrome ไม่วาด <button> ในหัวที่พิมพ์ซ้ำ — inline ก็ไม่พอ */
   .rpt-table .frozen,
   .rpt-table thead th {
     position: static !important;

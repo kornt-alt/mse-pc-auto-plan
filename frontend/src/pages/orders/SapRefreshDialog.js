@@ -110,9 +110,9 @@ const SapRefreshDialog = ({ show, orders, onHide, onDone }) => {
             </div>
 
             {changed.length > 0 ? (
-              <div style={{ maxHeight: 360, overflowY: 'auto' }}>
+              <div className="mc-freeze" style={{ maxHeight: 360 }}>
                 <Table bordered size="sm" className="align-middle mb-1">
-                  <thead className="table-light">
+                  <thead>
                     <tr><th>Batch</th><th>เปลี่ยน (เดิม → ใหม่)</th></tr>
                   </thead>
                   <tbody>

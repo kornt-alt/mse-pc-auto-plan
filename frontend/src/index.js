@@ -7,7 +7,9 @@ import reportWebVitals from './reportWebVitals';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap-icons/font/bootstrap-icons.css'; // โหลดจาก node_modules ไม่ใช่ CDN (เครือข่ายโรงงานออกเน็ตไม่ได้)
 import './index.css';
-import './theme/theme.css';
+import './theme/fonts/prompt.css'; // ฟอนต์ Prompt เก็บในโปรเจกต์ (โรงงานไม่มีเน็ต)
+import './theme/korn.css'; // ธีมมาตรฐาน --mc-* (โหมดสว่าง/มืด) — ต้องชนะ bootstrap
+import './theme/theme.css'; // ส่วนเฉพาะโปรเจกต์ + ชื่อเดิม --mse-* ที่ชี้ไป --mc-*
 import './theme/report.css'; // หน้ารายงาน (KPI / ตาราง / สี tone)
 import './theme/print.css'; // พิมพ์ A4 แนวนอน — ต้องมาหลังสุดให้ทับสไตล์จอ
 

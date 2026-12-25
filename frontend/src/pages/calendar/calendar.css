@@ -1,12 +1,12 @@
 /* calendar.css — grid ปฏิทิน เครื่อง × วัน (import จาก CalendarPage.js เท่านั้น)
    โครง frozen column + sticky header เดิมลอกจาก pages/planning/planning.css (ลบแล้ว 2026-09-25 — หน้ารายงานใช้ theme/report.css แทน) แต่ตรึงคอลัมน์เดียว
-   ใช้เฉพาะ token --mse-* ที่มีอยู่แล้วใน theme/theme.css ห้ามเพิ่มเฉดใหม่ */
+   ใช้เฉพาะ token --mse-* ที่มีอยู่แล้วใน theme/theme.css ห้ามเขียนสีตายตัว (โหมดมืด) */
 
 .cal-matrix-wrap {
   overflow: auto;
   border: 1px solid var(--mse-border);
   border-radius: var(--mse-radius-sm);
-  max-height: calc(100vh - 280px);
+  max-height: max(320px, calc(100dvh - var(--mc-head-h) - 3rem));
   background: var(--mse-surface);
 }
 
@@ -33,6 +33,7 @@
   top: 0;
   z-index: 2;
   background: var(--mse-head-bg);
+  color: var(--mse-head-fg);
   text-align: center;
   line-height: 1.15;
   vertical-align: middle;
@@ -90,7 +91,7 @@
 
 .cal-day-head .cal-dow {
   font-size: 0.7rem;
-  color: var(--mse-muted);
+  opacity: 0.85;
 }
 
 .cal-sun,
@@ -100,7 +101,7 @@
 
 .cal-sat,
 .cal-sat .cal-dow {
-  color: var(--mse-info);
+  color: var(--mse-link);
 }
 
 .cal-holiday {
@@ -168,3 +169,9 @@
   border-radius: var(--mse-radius-sm);
   background: var(--mse-primary-soft);
 }
+
+/* หัวตารางพื้นน้ำเงิน — สีเสาร์/อาทิตย์ต้องเป็นเฉดอ่อน ไม่งั้นกลืนกับพื้น */
+.cal-matrix thead .cal-sun, .cal-matrix thead .cal-sun .cal-dow { color: #FFC9CF; }
+.cal-matrix thead .cal-sat, .cal-matrix thead .cal-sat .cal-dow { color: #CFE0FF; }
+.cal-matrix thead th.cal-holiday, .cal-matrix thead th.cal-holiday .cal-dow { color: var(--mse-warn); }
+.cal-matrix thead .cal-pickable:hover { background: var(--mse-primary-dark); color: #fff; }

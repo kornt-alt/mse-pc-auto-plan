@@ -146,6 +146,7 @@ const buildWipSummary = ({ orders, plans, actualRows }) => {
       summaryData.push({
         batch: bId,
         description: orderInfo.description || '-',
+        model: orderInfo.model || '-',
         due_date: dueDate,
         qty: batchQty,
         wips: {},
@@ -197,6 +198,7 @@ const buildWipSummary = ({ orders, plans, actualRows }) => {
     summaryData.push({
       batch: bId,
       description: orderInfo.description || '-',
+      model: orderInfo.model || '-', // ไม่มีในระบบเดิม — ตัวกรอง Model ของหน้า WIP (2026-12-25)
       due_date: dueDate,
       qty: batchQty,
       wips: wipsDict,

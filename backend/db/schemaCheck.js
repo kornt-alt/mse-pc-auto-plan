@@ -85,14 +85,14 @@ const OPTIONAL_OBJECTS = [
     kind: 'column',
     table: 'orders',
     column: 'issue_date',
-    impact: 'คอลัมน์ Issue Date ในหน้า Orders ว่างเสมอ และรันแผนไม่เขียนวัน Issue กลับ',
+    impact: 'คอลัมน์ JOB&MR DATE ในหน้า Orders ว่างเสมอ และรันแผนไม่เขียนวันกลับ',
   },
   {
     name: 'orders.issue_date_manual',
     kind: 'column',
     table: 'orders',
     column: 'issue_date_manual',
-    impact: 'แก้วัน Issue ด้วยมือแล้วรันแผนรอบหน้าจะทับค่าที่แก้ไว้ (ธงกันทับหายไป)',
+    impact: 'แก้ JOB&MR DATE ด้วยมือแล้วรันแผนรอบหน้าจะทับค่าที่แก้ไว้ (ธงกันทับหายไป)',
   },
   {
     name: 'orders.flow_locked',

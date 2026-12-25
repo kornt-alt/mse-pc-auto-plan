@@ -42,7 +42,7 @@ const Dialogue1 = ({ show, ctx, onHide }) => {
           <>
             <div
               className="d-flex gap-4 rounded px-3 py-2 mb-2"
-              style={{ backgroundColor: '#e3f2fd' }}
+              style={{ backgroundColor: 'var(--mc-tint)' }}
             >
               <span>
                 TTL. Input: <strong>{ttlInput}</strong>
@@ -54,9 +54,9 @@ const Dialogue1 = ({ show, ctx, onHide }) => {
                 Yield: <strong>{yieldStr}</strong>
               </span>
             </div>
-            <div style={{ overflowX: 'auto' }}>
+            <div className="mc-freeze" style={{ maxHeight: '60vh' }}>
               <Table bordered hover size="sm">
-                <thead className="table-secondary">
+                <thead>
                   <tr>
                     <th>Description</th>
                     <th>Model</th>

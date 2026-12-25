@@ -11,7 +11,21 @@ import { apiCall, getCurrentUser } from '../../api/client';
 import PageHeader from '../../components/shared/PageHeader';
 import ConfirmModal from '../../components/shared/ConfirmModal';
 import ToastHost, { useToast } from '../../components/shared/ToastHost';
+import { FilterBar, useDataTable } from '../../components/table/useDataTable';
+import { NoMatchRow, SearchBox } from '../../components/shared/useListTable';
 import { UNIT_LABEL, filterMachines, countMachines, unitChangeMessage } from './machineMaster';
+
+const calendarText = (r) =>
+  (r.needs_calendar ? 'ไม่มีปฏิทิน' : r.unit === 'DAY' ? 'ไม่ใช้' : r.calendar_last_date || '');
+const COLS = {
+  machine: { get: (r) => r.machine },
+  unit: { get: (r) => UNIT_LABEL[r.unit] || '' },
+  source: { get: (r) => (r.registered ? 'ทะเบียน' : 'keyword ใน .env') },
+  group: { get: (r) => r.machine_group },
+  note: { get: (r) => r.note },
+  models: { get: (r) => Number(r.model_count) || 0 },
+  calendar: { get: calendarText },
+};
 
 const MachineMasterPage = () => {
   const canEdit = ['ADMIN', 'PLANNER'].includes(getCurrentUser()?.role);
@@ -44,7 +58,9 @@ const MachineMasterPage = () => {
 
   const counts = useMemo(() => countMachines(rows), [rows]);
   const shown = useMemo(() => filterMachines(rows, { text, onlyAttention }), [rows, text, onlyAttention]);
+  const dt = useDataTable(shown, COLS);
   const writable = canEdit && hasTable;
+  const clearAll = () => { setText(''); setOnlyAttention(false); dt.clear(); };
 
   const run = async (fn) => {
     setBusy(true);
@@ -169,14 +185,7 @@ const MachineMasterPage = () => {
       <Card>
         <Card.Body>
           <div className="d-flex flex-wrap gap-3 align-items-center mb-2">
-            <Form.Control
-              size="sm"
-              style={{ maxWidth: 260 }}
-              placeholder="ค้นหาเครื่อง / กลุ่ม"
-              aria-label="ค้นหาเครื่อง"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
+            <SearchBox value={text} onChange={setText} placeholder="ค้นหาเครื่อง / กลุ่ม" maxWidth={260} />
             <Form.Check
               id="mm-attention"
               type="switch"
@@ -189,24 +198,26 @@ const MachineMasterPage = () => {
             </span>
           </div>
 
+          <FilterBar dt={dt} />
           {loading ? (
             <div className="text-center py-4"><Spinner /></div>
           ) : (
-            <Table size="sm" hover responsive className="align-middle mb-0">
-              <thead className="table-light">
+            <div className="mc-freeze">
+            <Table size="sm" hover className="align-middle mb-0">
+              <thead>
                 <tr>
-                  <th>เครื่อง</th>
-                  <th style={{ width: 170 }}>หน่วย</th>
-                  <th>ที่มา</th>
-                  <th>กลุ่ม</th>
-                  <th>หมายเหตุ</th>
-                  <th className="text-end">ใช้ในกี่รุ่น</th>
-                  <th>ปฏิทินถึง</th>
+                  {dt.th('machine', 'เครื่อง')}
+                  {dt.th('unit', 'หน่วย', { style: { width: 170 } })}
+                  {dt.th('source', 'ที่มา')}
+                  {dt.th('group', 'กลุ่ม')}
+                  {dt.th('note', 'หมายเหตุ')}
+                  {dt.th('models', 'ใช้ในกี่รุ่น', { className: 'text-end' })}
+                  {dt.th('calendar', 'ปฏิทินถึง')}
                   {writable && <th />}
                 </tr>
               </thead>
               <tbody>
-                {shown.map((r) => (
+                {dt.rows.map((r) => (
                   <tr key={r.machine}>
                     <td className="fw-semibold">
                       {r.machine}
@@ -260,11 +271,12 @@ const MachineMasterPage = () => {
                     )}
                   </tr>
                 ))}
-                {shown.length === 0 && (
-                  <tr><td colSpan={8} className="text-center text-muted py-3">ไม่พบเครื่อง</td></tr>
+                {dt.rows.length === 0 && (
+                  <NoMatchRow colSpan={writable ? 8 : 7} text="ไม่พบเครื่อง" onClear={rows.length > 0 ? clearAll : undefined} />
                 )}
               </tbody>
             </Table>
+            </div>
           )}
         </Card.Body>
       </Card>

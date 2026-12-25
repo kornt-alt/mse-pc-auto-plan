@@ -85,7 +85,7 @@ const NumpadDialog = ({
   };
 
   const fieldStyle = (field, color) => ({
-    border: `2px solid ${activeField === field ? color : '#ced4da'}`,
+    border: `2px solid ${activeField === field ? color : 'var(--mse-border)'}`,
     borderRadius: 8,
     padding: '8px 12px',
     cursor: 'pointer',
@@ -93,7 +93,7 @@ const NumpadDialog = ({
     fontWeight: 'bold',
     color,
     textAlign: 'center',
-    backgroundColor: activeField === field ? `${color}14` : '#fff',
+    backgroundColor: activeField === field ? `color-mix(in srgb, ${color} 10%, var(--mc-surface))` : 'var(--mc-surface)',
   });
 
   return (
@@ -145,16 +145,16 @@ const NumpadDialog = ({
 
         <div className="d-flex gap-3 mb-3">
           <div className="flex-fill" onClick={() => setActiveField('ok')}>
-            <div className="small fw-bold" style={{ color: '#2e7d32' }}>
+            <div className="small fw-bold" style={{ color: 'var(--mse-ok)' }}>
               QTY OK
             </div>
-            <div style={fieldStyle('ok', '#2e7d32')}>{okStr}</div>
+            <div style={fieldStyle('ok', 'var(--mse-ok)')}>{okStr}</div>
           </div>
           <div className="flex-fill" onClick={() => setActiveField('ng')}>
-            <div className="small fw-bold" style={{ color: '#c62828' }}>
+            <div className="small fw-bold" style={{ color: 'var(--mse-ng)' }}>
               QTY NG
             </div>
-            <div style={fieldStyle('ng', '#c62828')}>{ngStr}</div>
+            <div style={fieldStyle('ng', 'var(--mse-ng)')}>{ngStr}</div>
           </div>
         </div>
 

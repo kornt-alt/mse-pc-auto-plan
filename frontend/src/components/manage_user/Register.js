@@ -1,7 +1,8 @@
 import React, { useCallback, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Card, Form, Button, Alert, Spinner, InputGroup, Row, Col } from 'react-bootstrap';
+import { Container, Card, Form, Button, Alert, Spinner, InputGroup, Row, Col } from 'react-bootstrap';
 import { apiCall } from '../../api/client';
+import BrandLogo from '../layout/BrandLogo';
 import useCardScan from '../shared/useCardScan';
 
 // สมัครใช้งานเอง — บัญชีที่ได้ยังเข้าระบบไม่ได้จนกว่า ADMIN จะอนุมัติและกำหนด role
@@ -88,30 +89,18 @@ const Register = () => {
   };
 
   const shell = (children, maxWidth) => (
-    <div
-      className="d-flex align-items-center justify-content-center p-4"
-      style={{ minHeight: '100vh', backgroundColor: 'var(--mse-canvas)' }}
-    >
-      <Card className="w-100 shadow" style={{ maxWidth }}>
-        <div
-          className="text-center text-white px-4 py-4"
-          style={{
-            backgroundColor: 'var(--mse-primary)',
-            borderTopLeftRadius: 'var(--mse-radius)',
-            borderTopRightRadius: 'var(--mse-radius)',
-          }}
-        >
-          <i className="bi bi-person-plus" style={{ fontSize: '2.75rem' }} aria-hidden="true" />
-          <h1 className="fw-bold mb-0 mt-2" style={{ fontSize: 'var(--fs-page)' }}>
-            สมัครใช้งาน
-          </h1>
-          <p className="mb-0 small" style={{ opacity: 0.85 }}>
-            MSE Auto Plan — ระบบวางแผนการผลิต
-          </p>
-        </div>
-        <Card.Body className="p-4">{children}</Card.Body>
+    <Container className="mc-auth">
+      <Card className="w-100" style={{ maxWidth }}>
+        <Card.Body className="p-4">
+          <div className="mc-auth__head">
+            <BrandLogo />
+            <h2 className="h4">สมัครใช้งาน</h2>
+            <span className="text-muted small">MSE Auto Plan — ระบบวางแผนการผลิต</span>
+          </div>
+          {children}
+        </Card.Body>
       </Card>
-    </div>
+    </Container>
   );
 
   if (done) {

@@ -116,7 +116,7 @@ export const TEMPLATE_SPECS = {
   },
   issue_date_master: {
     id: 'issue_date_master',
-    title: 'Issue Date Master',
+    title: 'JOB&MR DATE Master',
     filename: 'template_issue_date_master.xlsx',
     sheetName: 'issue_date_master',
     note: 'แบบ upsert (เพิ่ม/อัปเดตตาม model) — โมเดลที่ไม่อยู่ในตารางใช้ค่า default 3 วันทำงาน',

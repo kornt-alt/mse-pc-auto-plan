@@ -197,7 +197,7 @@ const RoutingTreeView = ({
               <Card.Body className="p-0">
                 <SortList ids={flow.steps.map((st) => st.id)} onDrop={(id, to) => onMoveStep(flow.steps.find((st) => st.id === id), to)}>
                 <Table size="sm" hover className="mb-0 align-middle">
-                  <thead className="table-light">
+                  <thead>
                     <tr>
                       <th>ขั้นตอน / เครื่องจักร</th>
                       <th className="text-end" style={{ width: 110 }}>เวลาต่อชิ้น</th>
@@ -379,7 +379,7 @@ const RoutingTreeView = ({
               เลขดิบด้านล่างคือค่าที่ต้องแก้ให้ตรงกัน
             </p>
             <Table size="sm" hover className="mb-0 align-middle">
-              <thead className="table-light">
+              <thead>
                 <tr>
                   <th>flow</th>
                   <th>step</th>

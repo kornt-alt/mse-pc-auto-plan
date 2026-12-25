@@ -235,13 +235,12 @@ const ShopFloorPage = () => {
               </div>
               <div className="col-md-4">
                 <Form.Label className="fw-bold small">เลือกกะ:</Form.Label>
-                <div className="d-flex gap-2">
+                <div className="d-flex flex-wrap gap-2">
                   {SHIFTS.map((s) => (
                     <Button
                       key={s}
                       className="touch-target px-4"
                       variant={shift === s ? 'primary' : 'outline-primary'}
-                      style={shift === s ? { backgroundColor: 'var(--mse-info)' } : {}}
                       aria-pressed={shift === s}
                       onClick={() => setShift(s)}
                     >
@@ -337,12 +336,12 @@ const ShopFloorPage = () => {
       ) : (
         <>
           <div
-            className="d-flex flex-wrap align-items-center gap-3 px-3 py-2 rounded"
-            style={{ backgroundColor: 'var(--mse-accent)', color: '#fff' }}
+            className="d-flex flex-wrap align-items-center gap-3 px-3 py-2 rounded border"
+            style={{ backgroundColor: 'var(--mc-tint)', borderLeft: '4px solid var(--mc-red)' }}
           >
             <strong>Batch No: {batchId}</strong>
             <Button
-              variant="outline-light"
+              variant="outline-primary"
               className="touch-target"
               onClick={() => setShowDrawing(true)}
               disabled={!orderModel}
@@ -356,9 +355,9 @@ const ShopFloorPage = () => {
             <span className="ms-auto fw-bold">Qty: {orderQty}</span>
           </div>
 
-          <div style={{ overflowX: 'auto' }}>
-            <Table bordered hover className="mt-2 bg-white">
-              <thead className="table-secondary">
+          <div className="mc-freeze">
+            <Table bordered hover className="mt-2">
+              <thead>
                 <tr>
                   <th>Process Step</th>
                   <th>Machine</th>
@@ -374,10 +373,8 @@ const ShopFloorPage = () => {
                   return (
                     <tr
                       key={`${row.processStep}-${idx}`}
-                      style={{
-                        cursor: 'pointer',
-                        backgroundColor: hasData ? 'var(--mse-ok-bg)' : 'var(--mse-surface)',
-                      }}
+                      className={hasData ? 'row-ok' : undefined}
+                      style={{ cursor: 'pointer' }}
                       onClick={() => openNumpad(idx)}
                     >
                       <td className="fw-bold">

@@ -11,18 +11,15 @@ export const DEFAULT_CT = 10;
 
 const up = (v) => String(v ?? '').trim().toUpperCase();
 
-export const uniqueSorted = (rows, field) =>
-  [...new Set(rows.map((r) => r[field]).filter((v) => v != null && v !== ''))].sort();
-
-// filters = { machines: [], step: '', model: '', onlyDefaultCt, onlyMinuteUnit, hideInactive }
+// filters = { q: 'คำค้น (รุ่น/step/เครื่อง — หลายคำ = ต้องเจอทุกคำ)', onlyDefaultCt, onlyMinuteUnit, hideInactive }
+// เลือกเครื่อง/step/รุ่นแบบติ๊กทำที่หัวคอลัมน์ (useDataTable)
 export function filterRows(rows, f = {}) {
-  const machines = new Set((f.machines || []).map(up));
-  const step = up(f.step);
-  const model = up(f.model);
+  const words = up(f.q).split(/\s+/).filter(Boolean);
   return rows.filter((r) => {
-    if (machines.size > 0 && !machines.has(up(r.machine))) return false;
-    if (step && !up(r.step_name).includes(step)) return false;
-    if (model && !up(r.model).includes(model)) return false;
+    if (words.length > 0) {
+      const hay = `${up(r.model)}\n${up(r.step_name)}\n${up(r.machine)}`;
+      if (!words.every((w) => hay.includes(w))) return false;
+    }
     if (f.onlyDefaultCt && Number(r.cycle_time) !== DEFAULT_CT) return false;
     if (f.onlyMinuteUnit && r.is_day_unit) return false;
     if (f.hideInactive && r.is_active === false) return false;

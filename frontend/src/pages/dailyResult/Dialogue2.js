@@ -39,7 +39,7 @@ const Dialogue2 = ({ show, ctx, onHide }) => {
             {/* แถวสรุปของ batch/step ที่เลือก (header ส้มตามเดิม) */}
             <div style={{ overflowX: 'auto' }}>
               <Table bordered size="sm">
-                <thead style={{ backgroundColor: '#fff3e0' }}>
+                <thead>
                   <tr>
                     <th>Description</th>
                     <th>Model</th>
@@ -62,9 +62,9 @@ const Dialogue2 = ({ show, ctx, onHide }) => {
               </Table>
             </div>
 
-            <div style={{ overflowX: 'auto' }}>
+            <div className="mc-freeze" style={{ maxHeight: '50vh' }}>
               <Table bordered hover size="sm" className="mt-2">
-                <thead className="table-secondary">
+                <thead>
                   <tr>
                     <th>Machine</th>
                     <th>Employee</th>
@@ -81,7 +81,7 @@ const Dialogue2 = ({ show, ctx, onHide }) => {
                       <td className="text-end">{r.ttl_ok}</td>
                       <td
                         className="text-end"
-                        style={r.ttl_ng > 0 ? { color: '#c62828', fontWeight: 'bold' } : {}}
+                        style={r.ttl_ng > 0 ? { color: 'var(--mse-ng)', fontWeight: 'bold' } : {}}
                       >
                         {r.ttl_ng}
                       </td>

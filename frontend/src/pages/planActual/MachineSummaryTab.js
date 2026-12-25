@@ -9,11 +9,31 @@ import PropTypes from 'prop-types';
 import { Spinner, Button } from 'react-bootstrap';
 import { apiCall } from '../../api/client';
 import { machineSummary, attainmentTone, ATTAINMENT_TONE } from './planActual';
+import { FilterBar, useDataTable } from '../../components/table/useDataTable';
+import { NoMatchRow } from '../../components/shared/useListTable';
 import { KpiStrip, ReportActions, PrintHeader } from '../../components/report';
 import { exportWorkbook, stampedFilename } from '../../utils/xlsxExport';
 
 const trunc = (v) => Math.trunc(Number(v) || 0);
+const PCT_BAND = {
+  ok: `≥ ${ATTAINMENT_TONE.ok}%`, warn: `${ATTAINMENT_TONE.warn}–${ATTAINMENT_TONE.ok}%`, ng: `< ${ATTAINMENT_TONE.warn}%`, muted: 'ยังไม่มีแผนถึงกำหนด',
+};
 const TEXT_TONE = { ok: 'text-success', warn: 'text-warning', ng: 'text-danger', muted: 'text-muted' };
+
+const num = (label, f) => ({ label, get: (r) => r[f], text: (r) => (r[f] == null ? '' : String(trunc(r[f]))) });
+const COLS = {
+  machine: { label: 'Machine', get: (r) => r.machine },
+  batches: num('Batch', 'batches'),
+  planToDate: num('แผนถึงวันนี้', 'planToDate'),
+  planTotal: num('แผนทั้งหมด', 'planTotal'),
+  ok: num('OK', 'ok'),
+  extra: num('ล่วงหน้า/นอกแผน', 'extra'),
+  // เรียงตาม % จริง แต่กรองเป็นช่วงสีเดียวกับป้ายด้านบน — ติ๊กทีละเปอร์เซ็นต์ไม่มีใครใช้
+  pct: { label: '% ทำได้ตามแผน', get: (r) => r.pct, text: (r) => PCT_BAND[attainmentTone(r.pct)] || '' },
+  ng: num('NG', 'ng'),
+  ngPct: { label: 'NG %', get: (r) => r.ngPct },
+  behind: num('แถวตามหลัง', 'behind'),
+};
 
 const MachineSummaryTab = ({ today, onOpenMachine }) => {
   const [data, setData] = useState(null);
@@ -34,6 +54,7 @@ const MachineSummaryTab = ({ today, onOpenMachine }) => {
   useEffect(() => { load(); }, [load]);
 
   const rows = useMemo(() => machineSummary(data?.data ?? [], today, data?.actualDaily), [data, today]);
+  const dt = useDataTable(rows, COLS);
   const totals = useMemo(() => {
     const t = { planToDate: 0, ok: 0, okInPlan: 0, extra: 0, ng: 0, behind: 0, low: 0 };
     for (const r of rows) {
@@ -64,14 +85,14 @@ const MachineSummaryTab = ({ today, onOpenMachine }) => {
       { key: 'ngPct', label: 'NG %', value: (r) => r.ngPct ?? '' },
       { key: 'behind', label: 'Rows behind' },
     ],
-    rows,
-  }], { title, filters: `แผนถึง ${today}`, asOf: today });
+    rows: dt.rows,
+  }], { title, filters: [`แผนถึง ${today}`, dt.filterText].filter(Boolean).join(' · '), asOf: today });
 
   if (data === null) return <div className="text-center py-5"><Spinner animation="border" className="text-mse" /></div>;
 
   return (
     <div>
-      <PrintHeader title={title} filters={`แผนสะสมถึง ${today}`} asOf={today} />
+      <PrintHeader title={title} filters={[`แผนสะสมถึง ${today}`, dt.filterText].filter(Boolean).join(' · ')} asOf={today} />
       {/* โหลดพัง = ตัวเลขยังไม่รู้ — ห้ามโชว์ 0 สีเขียว (กฎเดียวกับ ordersOk ใน PlanningView) */}
       <KpiStrip items={[
         { id: 'machines', label: 'เครื่องที่มีแผน', value: rows.length, tone: 'info' },
@@ -90,7 +111,7 @@ const MachineSummaryTab = ({ today, onOpenMachine }) => {
           <span className="chip chip-warn ms-1">{ATTAINMENT_TONE.warn}–{ATTAINMENT_TONE.ok}%</span>
           <span className="chip chip-ng ms-1">&lt; {ATTAINMENT_TONE.warn}%</span>
         </span>
-        <ReportActions onExcel={handleExport} excelDisabled={!!error || rows.length === 0}>
+        <ReportActions onExcel={handleExport} excelDisabled={!!error || dt.rows.length === 0}>
           <Button size="sm" variant="outline-secondary" onClick={load}>
             <i className="bi bi-arrow-clockwise me-1" aria-hidden="true" />รีเฟรช
           </Button>
@@ -98,6 +119,7 @@ const MachineSummaryTab = ({ today, onOpenMachine }) => {
       </div>
       {error && <div className="text-danger small mb-2">{error}</div>}
 
+      <FilterBar dt={dt} />
       {rows.length === 0 ? (
         <div className="empty-state"><i className="bi bi-inbox" aria-hidden="true" /><div>ไม่มีข้อมูลแผน</div></div>
       ) : (
@@ -105,20 +127,21 @@ const MachineSummaryTab = ({ today, onOpenMachine }) => {
           <table className="rpt-table">
             <thead>
               <tr>
-                <th style={{ minWidth: 140 }}>Machine</th>
-                <th className="text-end">Batch</th>
-                <th className="text-end" style={{ minWidth: 100 }}>แผนถึงวันนี้</th>
-                <th className="text-end" style={{ minWidth: 90 }}>แผนทั้งหมด</th>
-                <th className="text-end" style={{ minWidth: 80 }}>OK</th>
-                <th className="text-end" style={{ minWidth: 100 }} title="ยอดที่เกินแผนถึงวันนี้ หรือผลิตโดยไม่มีแผนบนเครื่องนี้">ล่วงหน้า/นอกแผน</th>
-                <th style={{ minWidth: 150 }}>% ทำได้ตามแผน</th>
-                <th className="text-end" style={{ minWidth: 70 }}>NG</th>
-                <th className="text-end" style={{ minWidth: 70 }}>NG %</th>
-                <th className="text-end" style={{ minWidth: 90 }}>แถวตามหลัง</th>
+                {dt.th('machine', 'Machine', { style: { minWidth: 140 } })}
+                {dt.th('batches', 'Batch', { className: 'text-end' })}
+                {dt.th('planToDate', 'แผนถึงวันนี้', { className: 'text-end', style: { minWidth: 120 } })}
+                {dt.th('planTotal', 'แผนทั้งหมด', { className: 'text-end', style: { minWidth: 115 } })}
+                {dt.th('ok', 'OK', { className: 'text-end', style: { minWidth: 80 } })}
+                {dt.th('extra', 'ล่วงหน้า/นอกแผน', { className: 'text-end', style: { minWidth: 140 }, title: 'ยอดที่เกินแผนถึงวันนี้ หรือผลิตโดยไม่มีแผนบนเครื่องนี้' })}
+                {dt.th('pct', '% ทำได้ตามแผน', { style: { minWidth: 150 } })}
+                {dt.th('ng', 'NG', { className: 'text-end', style: { minWidth: 75 } })}
+                {dt.th('ngPct', 'NG %', { className: 'text-end', style: { minWidth: 85 } })}
+                {dt.th('behind', 'แถวตามหลัง', { className: 'text-end', style: { minWidth: 115 } })}
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => {
+              {dt.rows.length === 0 && <NoMatchRow colSpan={10} onClear={dt.clear} />}
+              {dt.rows.map((r) => {
                 const tone = attainmentTone(r.pct);
                 return (
                   <tr key={r.machine}>

@@ -12,7 +12,7 @@ const Logout = () => {
   }, [navigate]);
 
   return (
-    <Container className="py-4 d-flex justify-content-center align-items-center" style={{ minHeight: '100vh' }}>
+    <Container className="py-4 d-flex justify-content-center align-items-center">
       <Card className="text-center">
         <Card.Body>
           <Card.Title>กำลังออกจากระบบ</Card.Title>

@@ -12,8 +12,8 @@ import PageHeader from '../../components/shared/PageHeader';
 import Toolbar from '../../components/shared/Toolbar';
 import ConfirmModal from '../../components/shared/ConfirmModal';
 import ToastHost, { useToast } from '../../components/shared/ToastHost';
-import useTableFilter from '../../components/shared/useTableFilter';
-import TableFilterBar from '../../components/shared/TableFilterBar';
+import useListTable, { SearchBox, NoMatchRow } from '../../components/shared/useListTable';
+import { FilterBar } from '../../components/table/useDataTable';
 import TablePagination from '../../components/shared/TablePagination';
 import PlanPreviewDialog from '../orders/PlanPreviewDialog';
 import { buildPlanDiff } from '../orders/planDiff';
@@ -27,28 +27,15 @@ import {
 // เวลาไทยเสมอ ไม่ใช่ timezone ของเครื่อง client — ตัวเดียวกับ OrderControlTower.js:67
 const todayDateStr = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Bangkok' });
 
-// ⚠️ ต้องเป็น module constant ไม่ใช่ useMemo — useTableFilter ผูกกับ identity ของ FIELDS
-// options ใส่ไว้ครบทุกตัวเลือก เพื่อให้ยังเลือกกรองได้แม้ไม่มีแถวไหนตรงเลย
-const FILTER_FIELDS = [
-  { key: 'jig_id', label: 'รหัส Jig', type: 'text', width: 200 },
-  { key: 'jig_name', label: 'ชื่อ/รายละเอียด', type: 'text', width: 200 },
-  {
-    key: 'status_label',
-    label: 'สถานะ',
-    type: 'select',
-    options: ['ใช้งานได้', 'พัง', 'ส่งซ่อม/บำรุงรักษา'],
-    value: (r) => STATUS_META[normStatus(r.status)].label,
-    width: 170,
-  },
-  {
-    key: 'shared_label',
-    label: 'ใช้ข้ามโมเดล',
-    type: 'select',
-    options: ['ใช้ร่วมกันได้', 'เฉพาะโมเดลเดียว'],
-    value: (r) => (r.is_shared ? 'ใช้ร่วมกันได้' : 'เฉพาะโมเดลเดียว'),
-    width: 170,
-  },
-];
+const LIST_OPTS = { search: (r) => [r.jig_id, r.jig_name] };
+const buildCols = (today) => ({
+  jig_id: { get: (r) => r.jig_id },
+  jig_name: { get: (r) => r.jig_name },
+  status: { get: (r) => STATUS_META[normStatus(r.status)].label },
+  window: { get: (r) => describeWindow(r, today) },
+  usage: { get: (r) => Number(r.usage_count) || 0, text: (r) => (r.usage_count > 0 ? 'ใช้อยู่' : 'ไม่ถูกใช้') },
+  updated_by: { get: (r) => r.updated_by },
+});
 
 const emptyForm = () => ({ jig_id: '', jig_name: '', is_shared: false });
 
@@ -121,7 +108,7 @@ const JigMasterPage = () => {
   const askDelete = (jig) => setConfirm({
     title: 'ยืนยันการลบ',
     body: `ลบ jig "${jig.jig_id}" ออกจากทะเบียน?`
-      + (jig.usage_count > 0 ? `\n\n⚠️ ถูกใช้อยู่ ${jig.usage_count} รายการใน Routing Config — ระบบจะปฏิเสธ` : ''),
+      + (jig.usage_count > 0 ? `\n\nคำเตือน: ถูกใช้อยู่ ${jig.usage_count} รายการใน Routing Config — ระบบจะปฏิเสธ` : ''),
     confirmLabel: 'ลบ',
     variant: 'danger',
     onConfirm: async () => {
@@ -209,19 +196,20 @@ const JigMasterPage = () => {
     }
   }, [statusFor, showToast]);
 
-  const table = useTableFilter(jigs, FILTER_FIELDS, { pageSize: 20 });
+  const cols = useMemo(() => buildCols(today), [today]);
+  const table = useListTable(jigs, cols, LIST_OPTS);
 
   // นับจากชุดเต็มเสมอ ไม่ใช่ชุดที่กรองแล้ว — ไม่งั้นพอกรองอยู่ตัวเลขจะหลอกตา
   const blockedNow = jigs.filter((j) => blockState(j, today) === 'blocked').length;
   const endedPending = jigs.filter((j) => blockState(j, today) === 'ended').length;
 
   return (
-    <Container className="pb-4" style={{ maxWidth: 1100 }}>
+    <Container fluid className="pb-4">
       <PageHeader
         icon="bi-tools"
         title="Jig Master"
         subtitle="ทะเบียน jig และสถานะพัง/ส่งซ่อม — jig ที่ใช้ไม่ได้จะถูกกันออกจากแผนตามช่วงวันที่ระบุ"
-        status={blockedNow > 0 ? <span className="chip-ng">ใช้ไม่ได้ตอนนี้ {blockedNow} ตัว</span> : null}
+        status={blockedNow > 0 ? <span className="chip chip-ng">ใช้ไม่ได้ตอนนี้ {blockedNow} ตัว</span> : null}
         actions={canEditRegistry ? (
           <Button
             size="sm"
@@ -246,21 +234,14 @@ const JigMasterPage = () => {
       )}
 
       <Toolbar>
-        <TableFilterBar
-          id="jig-filter"
-          fields={FILTER_FIELDS}
-          filters={table.filters}
-          options={table.options}
-          activeCount={table.activeCount}
-          onChange={table.setFilter}
-          onReset={table.resetFilters}
-        />
+        <SearchBox value={table.q} onChange={table.setQ} placeholder="ค้นหารหัส / ชื่อ Jig" />
       </Toolbar>
+      <FilterBar dt={table.dt} />
 
       <Card>
         <Card.Header className="fw-bold">
-          {table.activeCount > 0
-            ? `Jig ที่ตรงฟิลเตอร์ (${table.filteredCount} จาก ${table.total})`
+          {table.filtering
+            ? `Jig ที่ตรงเงื่อนไข (${table.filteredCount} จาก ${table.total})`
             : `Jig ทั้งหมด (${table.total})`}
         </Card.Header>
         <Card.Body className="p-0">
@@ -269,27 +250,28 @@ const JigMasterPage = () => {
               <Spinner animation="border" className="text-mse" />
             </div>
           ) : (
+            <div className="mc-freeze mc-freeze--wide">
             <Table hover className="mb-0 align-middle">
-              <thead className="table-light">
+              <thead>
                 <tr>
-                  <th>รหัส Jig</th>
-                  <th>ชื่อ/รายละเอียด</th>
-                  <th>สถานะ</th>
-                  <th>ช่วงที่ใช้ไม่ได้</th>
-                  <th className="text-center">ใช้กับ</th>
-                  <th>อัปเดตโดย</th>
+                  {table.dt.th('jig_id', 'รหัส Jig')}
+                  {table.dt.th('jig_name', 'ชื่อ/รายละเอียด')}
+                  {table.dt.th('status', 'สถานะ')}
+                  {table.dt.th('window', 'ช่วงที่ใช้ไม่ได้')}
+                  {table.dt.th('usage', 'ใช้กับ', { className: 'text-center' })}
+                  {table.dt.th('updated_by', 'อัปเดตโดย')}
                   <th className="text-end">จัดการ</th>
                 </tr>
               </thead>
               <tbody>
-                {table.rows.length === 0 ? (
+                {table.total === 0 ? (
                   <tr>
                     <td colSpan={7} className="text-center text-muted py-3">
-                      {table.activeCount > 0
-                        ? 'ไม่มี jig ตรงกับฟิลเตอร์ที่เลือก'
-                        : 'ยังไม่มี jig ในทะเบียน — รัน DDL seed หรือกด "เพิ่ม Jig"'}
+                      ยังไม่มี jig ในทะเบียน — รัน DDL seed หรือกด "เพิ่ม Jig"
                     </td>
                   </tr>
+                ) : table.rows.length === 0 ? (
+                  <NoMatchRow colSpan={7} onClear={table.clearAll} />
                 ) : (
                   table.rows.map((j) => {
                     const meta = STATUS_META[normStatus(j.status)];
@@ -299,7 +281,7 @@ const JigMasterPage = () => {
                         <td className="num fw-semibold">{j.jig_id}</td>
                         <td className="text-muted">{j.jig_name || '-'}</td>
                         <td>
-                          <span className={meta.chip}>
+                          <span className={`chip ${meta.chip}`}>
                             <i className={`bi ${meta.icon} me-1`} aria-hidden="true" />
                             {meta.label}
                           </span>
@@ -389,6 +371,7 @@ const JigMasterPage = () => {
                 )}
               </tbody>
             </Table>
+            </div>
           )}
         </Card.Body>
       </Card>
@@ -397,15 +380,7 @@ const JigMasterPage = () => {
         <TablePagination
           id="jig"
           unit="ตัว"
-          page={table.page}
-          pageCount={table.pageCount}
-          pageSize={table.pageSize}
-          onPageChange={table.setPage}
-          onPageSizeChange={table.setPageSize}
-          from={table.from}
-          to={table.to}
-          filteredCount={table.filteredCount}
-          total={table.total}
+          {...table.pager}
         />
       )}
 

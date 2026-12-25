@@ -34,9 +34,9 @@ const StepDetailDialog = ({ show, onHide, batchId, stepName }) => {
         ) : rows.length === 0 ? (
           <p className="text-muted text-center my-3">ไม่มีประวัติการบันทึกในขั้นตอนนี้</p>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <div className="mc-freeze" style={{ maxHeight: '60vh' }}>
             <Table bordered hover size="sm">
-              <thead className="table-light">
+              <thead>
                 <tr>
                   <th>เวลาบันทึก</th>
                   <th>ผู้บันทึก/พนักงาน</th>
@@ -114,7 +114,7 @@ const TrackingDialog = ({ show, onHide, batchId }) => {
   return (
     <>
       <Modal show={show} onHide={onHide} size="xl">
-        <Modal.Header closeButton style={{ backgroundColor: '#ffe0b2' }}>
+        <Modal.Header closeButton>
           <Modal.Title style={{ fontSize: '1rem' }}>
             Batch No: <span className="text-primary fw-bold">{batchId}</span>
             {data && (
@@ -140,9 +140,9 @@ const TrackingDialog = ({ show, onHide, batchId }) => {
               <Spinner animation="border" />
             </div>
           ) : data ? (
-            <div style={{ overflowX: 'auto' }}>
+            <div className="mc-freeze" style={{ maxHeight: '60vh' }}>
               <Table hover size="sm" className="mb-0">
-                <thead className="table-light">
+                <thead>
                   <tr>
                     <th>Process Step</th>
                     <th>Machine</th>
@@ -155,11 +155,11 @@ const TrackingDialog = ({ show, onHide, batchId }) => {
                 </thead>
                 <tbody>
                   {data.steps.map((s, i) => (
-                    <tr key={s.step_name} style={i % 2 === 1 ? { backgroundColor: '#e8f5e9' } : {}}>
+                    <tr key={s.step_name} className={i % 2 === 1 ? 'row-alt' : undefined}>
                       <td className="fw-bold">
                         {s.step_name}
                         {s.outside_flow && (
-                          <span className="chip-warn ms-2" title="มียอดบันทึกแต่ step นี้ไม่อยู่ใน flow ที่ batch นี้เดิน">
+                          <span className="chip chip-warn ms-2" title="มียอดบันทึกแต่ step นี้ไม่อยู่ใน flow ที่ batch นี้เดิน">
                             นอก flow
                           </span>
                         )}
@@ -187,7 +187,7 @@ const TrackingDialog = ({ show, onHide, batchId }) => {
           ) : null}
         </Modal.Body>
         <Modal.Footer>
-          <Button variant="danger" onClick={onHide}>
+          <Button variant="outline-secondary" onClick={onHide}>
             ปิด
           </Button>
         </Modal.Footer>

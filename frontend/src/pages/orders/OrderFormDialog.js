@@ -476,7 +476,7 @@ const OrderFormDialog = ({ show, onHide, order, maxPriority, onSaved, onError })
                     <span className="text-muted fw-normal">(ไม่บังคับ — ว่าง = ให้ระบบเลือก)</span>
                   </div>
                   <Table size="sm" bordered className="align-middle mb-1">
-                    <thead className="table-light">
+                    <thead>
                       <tr>
                         <th>ขั้นตอน</th>
                         <th style={{ width: '45%' }}>เครื่อง</th>
@@ -626,7 +626,7 @@ const OrderFormDialog = ({ show, onHide, order, maxPriority, onSaved, onError })
                   <span className="text-muted fw-normal">(ไม่บังคับ — ว่าง = ให้ระบบเลือก)</span>
                 </div>
                 <Table size="sm" bordered className="align-middle mb-1">
-                  <thead className="table-light">
+                  <thead>
                     <tr>
                       <th style={{ width: 70 }}>Step</th>
                       <th>ขั้นตอน</th>

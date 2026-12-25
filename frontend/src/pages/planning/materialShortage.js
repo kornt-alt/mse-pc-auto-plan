@@ -11,7 +11,7 @@ export const PULL_IN_NOTE = 'Please pull in material'; // ค่าที่ pla
 
 // เหตุผลที่ออเดอร์ขึ้นรายการ — ลำดับใน REASONS = ลำดับความรุนแรงที่ใช้แสดง
 export const REASONS = [
-  { id: 'issue-passed', label: 'เลย Issue date แล้ว', tone: 'ng' },
+  { id: 'issue-passed', label: 'เลย JOB&MR DATE แล้ว', tone: 'ng' },
   { id: 'start-soon', label: 'ใกล้ถึงวันเริ่ม', tone: 'warn' },
   { id: 'pull-in', label: 'แผนเริ่มก่อนของเข้า', tone: 'warn' },
 ];

@@ -10,3 +10,6 @@ if (typeof global.TextEncoder === 'undefined') {
   global.TextEncoder = TextEncoder;
   global.TextDecoder = TextDecoder;
 }
+
+// jsdom ไม่มี scrollTo จริง (โยน "not implemented") — PageTransition เรียกตอนเปลี่ยนหน้า
+window.scrollTo = () => {};

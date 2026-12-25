@@ -6,6 +6,8 @@ import PropTypes from 'prop-types';
 import { Form } from 'react-bootstrap';
 import { buildLateRiskRows, countByStatus, STATUSES } from './lateRisk';
 import { DEFAULT_RISK_DAYS } from './planKpis';
+import { FilterBar, useDataTable } from '../../components/table/useDataTable';
+import { NoMatchRow } from '../../components/shared/useListTable';
 import { lateSheet } from './planReport';
 import { ReportActions, PrintHeader } from '../../components/report';
 import { exportWorkbook, stampedFilename } from '../../utils/xlsxExport';
@@ -13,6 +15,18 @@ import { exportWorkbook, stampedFilename } from '../../utils/xlsxExport';
 const RISK_OPTIONS = [0, 2, 5];
 const STATUS_BY_ID = Object.fromEntries(STATUSES.map((s) => [s.id, s]));
 const gapLabel = (g) => (g == null ? '-' : g > 0 ? `+${g}` : String(g));
+
+const COLS = {
+  batch: { label: 'Batch', get: (r) => r.batch },
+  model: { label: 'Model', get: (r) => r.model },
+  qty: { label: 'Qty', get: (r) => (r.qty == null ? null : Number(r.qty)) },
+  due: { label: 'Due', get: (r) => r.dueDate },
+  fg: { label: 'FG (plan)', get: (r) => r.fgDate },
+  gap: { label: 'FG−Due', get: (r) => r.gap, text: (r) => (r.gap == null ? '' : gapLabel(r.gap)) },
+  start: { label: 'Start', get: (r) => r.startDate },
+  mat: { label: "Mat'l", get: (r) => (r.arrived ? 'OK' : 'รอของ') },
+  status: { label: 'สถานะ', get: (r) => STATUS_BY_ID[r.status].label },
+};
 
 const LateRiskTab = ({ reportData, orders, today, asOf }) => {
   const [riskDays, setRiskDays] = useState(DEFAULT_RISK_DAYS);
@@ -23,9 +37,14 @@ const LateRiskTab = ({ reportData, orders, today, asOf }) => {
     [reportData, orders, today, riskDays],
   );
   const counts = useMemo(() => countByStatus(allRows), [allRows]);
-  const rows = statusFilter ? allRows.filter((r) => r.status === statusFilter) : allRows;
+  const baseRows = useMemo(
+    () => (statusFilter ? allRows.filter((r) => r.status === statusFilter) : allRows),
+    [allRows, statusFilter],
+  );
+  const dt = useDataTable(baseRows, COLS);
+  const { rows } = dt;
   const title = 'Late / At-risk — ออเดอร์ที่ต้องตาม';
-  const filters = `เฉียดกำหนด ≤ ${riskDays} วัน${statusFilter ? ` · ${STATUS_BY_ID[statusFilter].label}` : ''}`;
+  const filters = `เฉียดกำหนด ≤ ${riskDays} วัน${statusFilter ? ` · ${STATUS_BY_ID[statusFilter].label}` : ''}${dt.filterText ? ` · ${dt.filterText}` : ''}`;
 
   const handleExport = () => exportWorkbook(stampedFilename('late_at_risk', today), [lateSheet(rows)], { title, filters, asOf });
 
@@ -54,7 +73,8 @@ const LateRiskTab = ({ reportData, orders, today, asOf }) => {
         Due ที่ใช้ตัดสิน = Confirm date ถ้ามี (แบบเดียวกับที่ engine วางแผน) ไม่งั้นใช้ Due date · FG จากแผนล่าสุด · แก้ลำดับ/วันที่หน้า Orders
       </div>
 
-      {rows.length === 0 ? (
+      <FilterBar dt={dt} />
+      {baseRows.length === 0 ? (
         <div className="empty-state">
           <i className="bi bi-check-circle" aria-hidden="true" />
           <div>ไม่มีออเดอร์ที่ช้าหรือเฉียดกำหนดตามเงื่อนไขนี้</div>
@@ -64,18 +84,19 @@ const LateRiskTab = ({ reportData, orders, today, asOf }) => {
           <table className="rpt-table">
             <thead>
               <tr>
-                <th style={{ minWidth: 130 }}>Batch</th>
-                <th style={{ minWidth: 120 }}>Model</th>
-                <th className="text-end" style={{ minWidth: 60 }}>Qty</th>
-                <th style={{ minWidth: 110 }}>Due</th>
-                <th style={{ minWidth: 100 }}>FG (plan)</th>
-                <th className="text-end" style={{ minWidth: 70 }}>FG−Due</th>
-                <th style={{ minWidth: 100 }}>Start</th>
-                <th style={{ minWidth: 80 }}>Mat&apos;l</th>
-                <th style={{ minWidth: 110 }}>สถานะ</th>
+                {dt.th('batch', 'Batch', { style: { minWidth: 130 } })}
+                {dt.th('model', 'Model', { style: { minWidth: 120 } })}
+                {dt.th('qty', 'Qty', { className: 'text-end', style: { minWidth: 80 } })}
+                {dt.th('due', 'Due', { style: { minWidth: 110 } })}
+                {dt.th('fg', 'FG (plan)', { style: { minWidth: 110 } })}
+                {dt.th('gap', 'FG−Due', { className: 'text-end', style: { minWidth: 95 } })}
+                {dt.th('start', 'Start', { style: { minWidth: 100 } })}
+                {dt.th('mat', "Mat'l", { style: { minWidth: 90 } })}
+                {dt.th('status', 'สถานะ', { style: { minWidth: 110 } })}
               </tr>
             </thead>
             <tbody>
+              {rows.length === 0 && <NoMatchRow colSpan={9} onClear={dt.clear} />}
               {rows.map((r) => {
                 const s = STATUS_BY_ID[r.status];
                 return (

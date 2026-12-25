@@ -1,13 +1,27 @@
 import React, { useState, useEffect } from 'react';
 import { Modal, Table, Button, Form, Spinner, Alert, InputGroup } from 'react-bootstrap';
 import { apiCall } from '../../api/client';
+import { FilterBar, useDataTable } from '../../components/table/useDataTable';
+import { NoMatchRow } from '../../components/shared/useListTable';
 import useScanInput from '../../components/shared/useScanInput';
+
+const COLS = {
+  batch: { get: (r) => r.batch },
+  model: { get: (r) => r.model },
+  qty_lot: { get: (r) => Number(r.qty_lot) || 0 },
+  qty_fg: { get: (r) => Number(r.qty_fg) || 0 },
+  due_date: { get: (r) => r.due_date },
+  finish_date: { get: (r) => r.finish_date },
+};
+const ROW_CLASS = { RED: 'row-ng', YELLOW: 'row-warn' };
 
 // ประวัติจ๊อบที่ปิดแล้ว Top 20 + ช่องสแกน barcode เปิด tracking
 const HistoryDialog = ({ show, onHide, onOpenTracking }) => {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  const dt = useDataTable(rows, COLS);
 
   // สแกน barcode: ครบ 10 ตัวอักษรเปิด tracking ทันที (ตามหน้าจอเดิม)
   const scan = useScanInput(10, (batch) => openTracking(batch));
@@ -28,12 +42,6 @@ const HistoryDialog = ({ show, onHide, onOpenTracking }) => {
     scan.reset();
     onOpenTracking(batch);
   }
-
-  const rowStyle = (color) => {
-    if (color === 'RED') return { backgroundColor: '#ffcdd2' };
-    if (color === 'YELLOW') return { backgroundColor: '#fff9c4' };
-    return {};
-  };
 
   return (
     <Modal show={show} onHide={onHide} size="lg">
@@ -63,21 +71,24 @@ const HistoryDialog = ({ show, onHide, onOpenTracking }) => {
             <Spinner animation="border" />
           </div>
         ) : (
-          <div style={{ overflowX: 'auto' }}>
+          <>
+          <FilterBar dt={dt} />
+          <div className="mc-freeze" style={{ maxHeight: '50vh' }}>
             <Table bordered hover size="sm">
-              <thead className="table-secondary">
+              <thead>
                 <tr>
-                  <th>Batch ID</th>
-                  <th>Model</th>
-                  <th>QtyLot</th>
-                  <th>QtyFG</th>
-                  <th>Due Date</th>
-                  <th>Finish Date</th>
+                  {dt.th('batch', 'Batch ID')}
+                  {dt.th('model', 'Model')}
+                  {dt.th('qty_lot', 'QtyLot')}
+                  {dt.th('qty_fg', 'QtyFG')}
+                  {dt.th('due_date', 'Due Date')}
+                  {dt.th('finish_date', 'Finish Date')}
                 </tr>
               </thead>
               <tbody>
-                {rows.map((item) => (
-                  <tr key={item.batch} style={rowStyle(item.row_color)}>
+                {rows.length > 0 && dt.rows.length === 0 && <NoMatchRow colSpan={6} onClear={dt.clear} />}
+                {dt.rows.map((item) => (
+                  <tr key={item.batch} className={ROW_CLASS[item.row_color]}>
                     <td>
                       <Button
                         variant="link"
@@ -105,10 +116,11 @@ const HistoryDialog = ({ show, onHide, onOpenTracking }) => {
               </tbody>
             </Table>
           </div>
+          </>
         )}
       </Modal.Body>
       <Modal.Footer>
-        <Button variant="danger" onClick={onHide}>
+        <Button variant="outline-secondary" onClick={onHide}>
           ปิด
         </Button>
       </Modal.Footer>

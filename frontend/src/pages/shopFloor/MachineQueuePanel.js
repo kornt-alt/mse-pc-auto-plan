@@ -21,13 +21,13 @@ const getStatus = (row, highlightBatch) => {
   const ng = parseFloat(row.qty_ng) || 0;
   const done = ok + ng;
   if (highlightBatch && row.batch === highlightBatch) {
-    return { text: 'Processing', bg: '#fff59d' };
+    return { text: 'Processing', row: 'row-mark' };
   }
-  if (row.is_setup) return { text: 'Setup Phase', bg: '#fff3e0' };
-  if (row.is_force_closed) return { text: 'Finish (Force)', bg: '#c8e6c9' };
-  if (done >= plan && plan > 0) return { text: 'Finish', bg: '#c8e6c9' };
-  if (done > 0) return { text: `Run: ${done}, Bal: ${plan - done}`, bg: '#e3f2fd' };
-  return { text: '-', bg: '' };
+  if (row.is_setup) return { text: 'Setup Phase', row: 'row-warn' };
+  if (row.is_force_closed) return { text: 'Finish (Force)', row: 'row-ok' };
+  if (done >= plan && plan > 0) return { text: 'Finish', row: 'row-ok' };
+  if (done > 0) return { text: `Run: ${done}, Bal: ${plan - done}`, row: 'row-info' };
+  return { text: '-', row: '' };
 };
 
 // fixedMachine: โหมด popup — ล็อกเครื่องตายตัว ไม่มี dropdown (port _showMachineQueueDialog)
@@ -105,9 +105,9 @@ const MachineQueuePanel = ({ embedded = false, highlightBatch = null, height, fi
   };
 
   const table = (
-    <div style={{ overflowX: 'auto', ...(height ? { maxHeight: height, overflowY: 'auto' } : {}) }}>
+    <div className="mc-freeze" style={height ? { maxHeight: height } : undefined}>
       <Table bordered hover size="sm" style={{ minWidth: 870 }}>
-        <thead className="table-secondary" style={{ position: 'sticky', top: 0, zIndex: 1 }}>
+        <thead>
           <tr>
             <th>Priority</th>
             <th>Date Plan</th>
@@ -126,7 +126,7 @@ const MachineQueuePanel = ({ embedded = false, highlightBatch = null, height, fi
             const okVal = parseFloat(row.qty_ok) || 0;
             const ngVal = parseFloat(row.qty_ng) || 0;
             return (
-              <tr key={`${row.priority}-${i}`} style={st.bg ? { backgroundColor: st.bg } : {}}>
+              <tr key={`${row.priority}-${i}`} className={st.row || undefined}>
                 <td className="text-center">{row.priority}</td>
                 <td>{row.date_plan}</td>
                 <td>
@@ -148,10 +148,10 @@ const MachineQueuePanel = ({ embedded = false, highlightBatch = null, height, fi
                 <td>{row.model}</td>
                 <td>{row.step}</td>
                 <td className="text-end">{row.qty_plan}</td>
-                <td className="text-end" style={okVal > 0 ? { color: '#2e7d32', fontWeight: 'bold' } : {}}>
+                <td className="text-end" style={okVal > 0 ? { color: 'var(--mse-ok)', fontWeight: 'bold' } : {}}>
                   {row.is_setup ? '-' : row.qty_ok}
                 </td>
-                <td className="text-end" style={ngVal > 0 ? { color: '#c62828', fontWeight: 'bold' } : {}}>
+                <td className="text-end" style={ngVal > 0 ? { color: 'var(--mse-ng)', fontWeight: 'bold' } : {}}>
                   {row.is_setup ? '-' : row.qty_ng}
                 </td>
                 <td>{st.text}</td>
@@ -171,7 +171,7 @@ const MachineQueuePanel = ({ embedded = false, highlightBatch = null, height, fi
   );
 
   return (
-    <div className={embedded ? 'd-flex gap-3 align-items-start' : ''}>
+    <div className={embedded ? 'd-flex flex-wrap flex-lg-nowrap gap-3 align-items-start' : ''}>
       {!fixedMachine && (
         <div style={embedded ? { width: 220, flexShrink: 0 } : { marginBottom: 8 }}>
           <Form.Select value={machine} onChange={handleMachineChange}>
@@ -184,7 +184,7 @@ const MachineQueuePanel = ({ embedded = false, highlightBatch = null, height, fi
           </Form.Select>
         </div>
       )}
-      <div className="flex-grow-1" style={{ minWidth: 0 }}>
+      <div className="flex-grow-1" style={{ minWidth: 'min(100%, 420px)' }}>
         <div className="d-flex flex-wrap align-items-center gap-2 mb-2">
           <strong>Plan for {machine || '-'}</strong>
           <InputGroup size="sm" style={{ maxWidth: 260 }}>
@@ -233,7 +233,7 @@ const MachineQueuePanel = ({ embedded = false, highlightBatch = null, height, fi
           ) : (
             <div style={{ overflowX: 'auto' }}>
               <Table bordered size="sm">
-                <thead className="table-secondary">
+                <thead>
                   <tr>
                     <th>Process Step</th>
                     <th>Machine</th>
@@ -247,10 +247,10 @@ const MachineQueuePanel = ({ embedded = false, highlightBatch = null, height, fi
                     <tr key={i}>
                       <td>{r.processStep}</td>
                       <td>{r.machine}</td>
-                      <td className="text-end" style={{ color: '#2e7d32' }}>
+                      <td className="text-end" style={{ color: 'var(--mse-ok)' }}>
                         {r.qtyOK ?? '-'}
                       </td>
-                      <td className="text-end" style={{ color: '#c62828' }}>
+                      <td className="text-end" style={{ color: 'var(--mse-ng)' }}>
                         {r.qtyNG ?? '-'}
                       </td>
                       <td>{r.lastRecord}</td>

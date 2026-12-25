@@ -126,6 +126,15 @@ test('summary: batch ไม่มีแผน → row wips:{} พร้อม qt
   assert.strictEqual(data[0].total_ng, 3);
 });
 
+test('summary: ทุกแถวมี model (ทั้งที่มีแผนและไม่มีแผน) ค่าว่างเป็น "-"', () => {
+  const { data } = buildWipSummary({
+    orders: [order('B1', 10), order('B2', 10, { model: 'MDL-2' }), order('B3', 10, { model: null })],
+    plans: [plan('B1', 'S1', 1)],
+    actualRows: [],
+  });
+  assert.deepStrictEqual(data.map((r) => r.model), ['MDL-1', 'MDL-2', '-']);
+});
+
 test('summary: consolidate step ชื่อซ้ำ (index ตัวแรก, qty_plan บวกสะสม)', () => {
   const { data } = buildWipSummary({
     orders: [order('B1', 100)],

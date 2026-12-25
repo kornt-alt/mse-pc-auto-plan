@@ -14,8 +14,8 @@ import {
 import { apiCall } from '../../api/client';
 import PageHeader from '../../components/shared/PageHeader';
 import ToastHost, { useToast } from '../../components/shared/ToastHost';
-import useTableFilter from '../../components/shared/useTableFilter';
-import TableFilterBar from '../../components/shared/TableFilterBar';
+import useListTable, { SearchBox, NoMatchRow } from '../../components/shared/useListTable';
+import { FilterBar } from '../../components/table/useDataTable';
 import TablePagination from '../../components/shared/TablePagination';
 
 const emptyForm = () => ({ email: '', recipient_type: 'TO', label: '' });
@@ -24,19 +24,13 @@ const emptyForm = () => ({ email: '', recipient_type: 'TO', label: '' });
 const typeLabel = (r) => (String(r.recipient_type).toUpperCase() === 'CC' ? 'CC' : 'To');
 const activeLabel = (r) => (r.is_active ? 'ใช้งานอยู่' : 'ปิดใช้งาน');
 
-const FILTER_FIELDS = [
-  { key: 'email', label: 'Email', type: 'text', width: 220 },
-  { key: 'label', label: 'ชื่อ/แผนก', type: 'text', width: 180 },
-  { key: 'type_label', label: 'ประเภท', type: 'select', options: ['To', 'CC'], value: typeLabel, width: 130 },
-  {
-    key: 'active_label',
-    label: 'ใช้งาน',
-    type: 'select',
-    options: ['ใช้งานอยู่', 'ปิดใช้งาน'],
-    value: activeLabel,
-    width: 140,
-  },
-];
+const COLS = {
+  email: { get: (r) => r.email },
+  type: { get: typeLabel },
+  label: { get: (r) => r.label },
+  active: { get: activeLabel },
+};
+const LIST_OPTS = { search: (r) => [r.email, r.label] };
 
 const AlertSettingsPage = () => {
   const [recipients, setRecipients] = useState([]);
@@ -126,7 +120,7 @@ const AlertSettingsPage = () => {
   // คิดจากผู้รับทั้งชุดเสมอ — ถ้าคิดจากชุดที่กรองแล้ว พอกรองเป็น CC จะขึ้นคำเตือนผิด
   const activeTo = recipients.filter((r) => r.is_active && String(r.recipient_type).toUpperCase() === 'TO').length;
 
-  const table = useTableFilter(recipients, FILTER_FIELDS, { pageSize: 20 });
+  const table = useListTable(recipients, COLS, LIST_OPTS);
 
   return (
     <Container className="pb-4" style={{ maxWidth: 900 }}>
@@ -145,23 +139,16 @@ const AlertSettingsPage = () => {
         </div>
       )}
 
-      <TableFilterBar
-        id="alert-filter"
-        fields={FILTER_FIELDS}
-        filters={table.filters}
-        options={table.options}
-        activeCount={table.activeCount}
-        onChange={table.setFilter}
-        onReset={table.resetFilters}
-      />
+      <FilterBar dt={table.dt} />
 
       <Card>
-        <Card.Header className="d-flex justify-content-between align-items-center">
+        <Card.Header className="d-flex flex-wrap gap-2 justify-content-between align-items-center">
           <span className="fw-bold">
-            {table.activeCount > 0
-              ? `ผู้รับที่ตรงฟิลเตอร์ (${table.filteredCount} จาก ${table.total})`
+            {table.filtering
+              ? `ผู้รับที่ตรงเงื่อนไข (${table.filteredCount} จาก ${table.total})`
               : `ผู้รับทั้งหมด (${table.total})`}
           </span>
+          <SearchBox value={table.q} onChange={table.setQ} placeholder="ค้นหา Email / ชื่อ" maxWidth={260} />
           <Button size="sm" className="btn-mse" onClick={openAdd}>
             <i className="bi bi-plus-lg me-1" aria-hidden="true" />
             เพิ่มผู้รับ
@@ -173,25 +160,24 @@ const AlertSettingsPage = () => {
               <Spinner animation="border" className="text-mse" />
             </div>
           ) : (
+            <div className="mc-freeze">
             <Table hover className="mb-0 align-middle">
-              <thead className="table-light">
+              <thead>
                 <tr>
-                  <th>Email</th>
-                  <th>ประเภท</th>
-                  <th>ชื่อ/แผนก</th>
-                  <th className="text-center">ใช้งาน</th>
+                  {table.dt.th('email', 'Email')}
+                  {table.dt.th('type', 'ประเภท')}
+                  {table.dt.th('label', 'ชื่อ/แผนก')}
+                  {table.dt.th('active', 'ใช้งาน', { className: 'text-center' })}
                   <th className="text-end">จัดการ</th>
                 </tr>
               </thead>
               <tbody>
-                {table.rows.length === 0 ? (
+                {table.total === 0 ? (
                   <tr>
-                    <td colSpan={5} className="text-center text-muted py-3">
-                      {table.activeCount > 0
-                        ? 'ไม่มีผู้รับตรงกับฟิลเตอร์ที่เลือก'
-                        : 'ยังไม่มีผู้รับ — กด "เพิ่มผู้รับ"'}
-                    </td>
+                    <td colSpan={5} className="text-center text-muted py-3">ยังไม่มีผู้รับ — กด "เพิ่มผู้รับ"</td>
                   </tr>
+                ) : table.rows.length === 0 ? (
+                  <NoMatchRow colSpan={5} onClear={table.clearAll} />
                 ) : (
                   table.rows.map((r) => (
                     <tr key={r.id}>
@@ -234,6 +220,7 @@ const AlertSettingsPage = () => {
                 )}
               </tbody>
             </Table>
+            </div>
           )}
         </Card.Body>
       </Card>
@@ -242,15 +229,7 @@ const AlertSettingsPage = () => {
         <TablePagination
           id="alert"
           unit="ราย"
-          page={table.page}
-          pageCount={table.pageCount}
-          pageSize={table.pageSize}
-          onPageChange={table.setPage}
-          onPageSizeChange={table.setPageSize}
-          from={table.from}
-          to={table.to}
-          filteredCount={table.filteredCount}
-          total={table.total}
+          {...table.pager}
         />
       )}
 

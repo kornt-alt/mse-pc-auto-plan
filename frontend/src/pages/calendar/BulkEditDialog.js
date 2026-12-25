@@ -173,7 +173,7 @@ const BulkEditDialog = ({
 
         {/* พรีวิวจำนวนช่องที่จะโดน — ตัวที่บอกล่วงหน้าว่ากดแล้วจะเกิดอะไรขึ้นจริง ๆ */}
         {preview && !preview.tooWide && (
-          <div className="mt-3 p-2 rounded" style={{ background: 'var(--mse-surface-2, #f5f5f5)' }}>
+          <div className="mt-3 p-2 rounded" style={{ background: 'var(--mse-canvas)' }}>
             <div className="fw-bold">
               <i className="bi bi-info-circle me-1" aria-hidden="true" />
               จะมีผล {preview.machineCount} เครื่อง × {preview.usableDays} วัน ={' '}

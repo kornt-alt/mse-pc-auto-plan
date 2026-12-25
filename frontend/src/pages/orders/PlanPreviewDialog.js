@@ -105,7 +105,7 @@ const UtilBar = ({ pct }) => {
   const cls = pct >= 100 ? 'bg-danger' : pct >= 85 ? 'bg-warning' : 'bg-success';
   return (
     <span className="d-inline-flex align-items-center gap-2" title={`ใช้ไป ${pct}% ของเวลาเครื่อง`}>
-      <span className="rounded" style={{ display: 'inline-block', width: 70, height: 8, background: 'var(--mse-border, #e0e0e0)' }}>
+      <span className="rounded" style={{ display: 'inline-block', width: 70, height: 8, background: 'var(--mse-border)' }}>
         <span className={`rounded ${cls}`} style={{ display: 'block', width: `${Math.min(100, pct)}%`, height: '100%' }} />
       </span>
       <span className="num small">{pct}%</span>
@@ -370,7 +370,7 @@ const MachineTab = ({ machineSchedule, modelByBatch }) => {
       <div className="small text-muted mb-2">
         เรียงตาม % การใช้งาน — กดที่เครื่องเพื่อดูคิวของเครื่องนั้น เรียงตามวันที่เข้าเครื่อง (เก่า → ใหม่)
       </div>
-      <div className="matrix-scroll">
+      <div className="mc-freeze" style={{ maxHeight: '60vh' }}>
         <Table hover size="sm" className="align-middle bg-white mb-0">
           <thead>
             <tr>
@@ -601,7 +601,7 @@ const OptionsTab = ({ options, lastCalendarDate }) => {
             </ul>
           )}
 
-          <div className="matrix-scroll">
+          <div className="mc-freeze" style={{ maxHeight: '60vh' }}>
             <Table hover size="sm" className="align-middle bg-white mb-0">
               <thead>
                 <tr className="small text-muted">
@@ -799,7 +799,7 @@ const PlanPreviewDialog = ({
               </div>
             ))}
             {meta.note && (
-              <div className="border rounded p-2 mb-2 small d-flex align-items-start gap-2" style={{ background: 'var(--mse-info-bg, #e7f1ff)' }}>
+              <div className="border rounded p-2 mb-2 small d-flex align-items-start gap-2" style={{ background: 'var(--mc-tint)' }}>
                 <i className="bi bi-info-circle-fill text-info mt-1" aria-hidden="true" />
                 <span>{meta.note}</span>
               </div>
@@ -840,7 +840,7 @@ const PlanPreviewDialog = ({
                     />
                   </div>
 
-                  <div className="matrix-scroll">
+                  <div className="mc-freeze" style={{ maxHeight: '60vh' }}>
                     <Table hover size="sm" className="align-middle bg-white mb-0">
                       <thead>
                         <tr>

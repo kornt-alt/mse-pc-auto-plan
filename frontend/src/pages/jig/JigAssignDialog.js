@@ -288,7 +288,7 @@ const JigAssignDialog = ({
             <span className="chip chip-muted ms-2">{g.rows.length} รายการ</span>
           </div>
           <Table size="sm" className="mb-0 align-middle">
-            <thead className="table-light">
+            <thead>
               <tr>
                 <th>ขั้นตอน</th>
                 <th>เครื่องจักร</th>

@@ -10,9 +10,9 @@ const ROWS = [
 ];
 const ids = (rows) => rows.map((r) => r.id);
 
-test('filters by machine (case-insensitive), step, model, default CT, unit and active', () => {
-  expect(ids(filterRows(ROWS, { machines: ['cm1'] }))).toEqual([1, 4]);
-  expect(ids(filterRows(ROWS, { step: '1st', model: 'b-' }))).toEqual([4]);
+test('filters by search words (model/step/machine, case-insensitive), default CT, unit and active', () => {
+  expect(ids(filterRows(ROWS, { q: 'cm1' }))).toEqual([1, 4]);
+  expect(ids(filterRows(ROWS, { q: '1st b-' }))).toEqual([4]);
   expect(ids(filterRows(ROWS, { onlyDefaultCt: true }))).toEqual([1, 3]);
   expect(ids(filterRows(ROWS, { onlyDefaultCt: true, onlyMinuteUnit: true }))).toEqual([1]);
   expect(ids(filterRows(ROWS, { hideInactive: true }))).toEqual([1, 3, 4]);

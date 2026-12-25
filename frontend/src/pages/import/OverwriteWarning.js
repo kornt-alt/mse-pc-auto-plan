@@ -36,7 +36,7 @@ const OverwriteWarning = ({ overwrite: o }) => {
         <i className="bi bi-exclamation-octagon-fill me-2" aria-hidden="true" />
         ไฟล์นี้จะทับข้อมูลที่ใช้อยู่ตอนนี้ (รวมค่าที่แก้ในเว็บ) และย้อนกลับไม่ได้
       </div>
-      <div style={{ maxHeight: 300, overflowY: 'auto' }}>
+      <div className="mc-freeze" style={{ maxHeight: 300 }}>
         {lost.count > 0 && (
           <Section title={`รุ่นที่ไม่มีในไฟล์จะหายไป ${num(lost.count)} รุ่น`} items={lost.names} total={lost.count} unit="รุ่น" />
         )}

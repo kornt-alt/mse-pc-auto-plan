@@ -21,9 +21,9 @@ const RecordHistoryDialog = ({ show, stepName, history, forceClose, empCode, onE
             {forceClose.closedAt}
           </div>
         )}
-        <div style={{ overflowX: 'auto' }}>
+        <div className="mc-freeze" style={{ maxHeight: '60vh' }}>
           <Table bordered hover size="sm">
-            <thead className="table-secondary">
+            <thead>
               <tr>
                 <th>Emp.</th>
                 <th>Qty OK</th>
@@ -37,12 +37,12 @@ const RecordHistoryDialog = ({ show, stepName, history, forceClose, empCode, onE
               {(history || []).map((h) => (
                 <tr key={h.id}>
                   <td>{h.employee}</td>
-                  <td className="text-end" style={{ color: '#2e7d32' }}>
+                  <td className="text-end" style={{ color: 'var(--mse-ok)' }}>
                     {h.qtyOK}
                   </td>
                   <td
                     className="text-end"
-                    style={h.qtyNG > 0 ? { color: '#c62828', fontWeight: 'bold' } : {}}
+                    style={h.qtyNG > 0 ? { color: 'var(--mse-ng)', fontWeight: 'bold' } : {}}
                   >
                     {h.qtyNG}
                   </td>

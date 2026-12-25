@@ -307,7 +307,7 @@ const RoutingEditTable = ({
   };
 
   const header = (
-    <thead className="table-light">
+    <thead>
       <tr>
         <th>ขั้นตอน</th>
         <th>เครื่องจักร</th>

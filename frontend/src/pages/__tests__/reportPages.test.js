@@ -1,7 +1,7 @@
 // smoke test หน้ารายงาน 4 หน้า (ปรับใหม่ 2026-09-25) — เปิดหน้าแล้วต้องเห็นข้อมูลทันทีโดยไม่ต้องเลือก filter
 // และ KPI ต้องเท่ากับข้อมูลที่ mock ไว้ (จับการต่อสายผิดระหว่าง pure module กับหน้าจอ)
 import React from 'react';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, fireEvent } from '@testing-library/react';
 import { apiCall } from '../../api/client';
 import { PlanDataProvider } from '../../context/PlanDataContext';
 import PlanningView from '../planning/PlanningView';
@@ -90,6 +90,29 @@ test('WIP: โหลดทุกหน้า (ทีละ 200) แล้วร�
   expect(apiCall.mock.calls.filter(([e]) => e.startsWith('/wip-summary?'))).toHaveLength(2);
 });
 
+test('WIP: กรอง Model ที่หัวคอลัมน์ → ตารางและ KPI เป็นของรุ่นนั้น, กรองจน 0 แถวแล้วยังล้างได้', async () => {
+  const row = (batch, model, qty) => ({ batch, model, description: 'D', due_date: addDays(TODAY, -2), qty, wips: { S1: qty }, total_ng: 0 });
+  apiCall.mockImplementation(route({
+    '/wip-summary?': { data: [row('B1', 'KT-1', 4), row('B2', 'KT-2', 6), row('B3', 'KT-2', 1)], has_next: false, sorted_steps: ['S1'] },
+  }));
+  const { container } = render(<WipPage />);
+  await screen.findByText('WIP รวม (ชิ้น)');
+  const table = () => container.querySelector('.screen-only table');
+  fireEvent.click(screen.getByRole('button', { name: 'กรองคอลัมน์ Model' }));
+  fireEvent.click(await screen.findByRole('checkbox', { name: /KT-1/ })); // เอา KT-1 ออก
+  fireEvent.click(screen.getByRole('button', { name: 'ตกลง' }));
+  expect(within(kpi('WIP รวม (ชิ้น)')).getByText('7')).toBeInTheDocument();
+  expect(within(kpi('Batch ที่เปิดอยู่')).getByText('2')).toBeInTheDocument();
+  expect(within(kpi('Overdue')).getByText('2')).toBeInTheDocument();
+  expect(within(table()).queryByText('B1')).toBeNull();
+  expect(within(table()).getByText('B3')).toBeInTheDocument();
+
+  fireEvent.change(screen.getByPlaceholderText(/ค้นหา Batch/), { target: { value: 'kt-1' } });
+  fireEvent.click(screen.getByRole('button', { name: 'ล้างการค้นหา/ตัวกรอง' }));
+  expect(within(kpi('WIP รวม (ชิ้น)')).getByText('11')).toBeInTheDocument();
+  expect(within(table()).getByText('B1')).toBeInTheDocument();
+});
+
 test('Daily Result: KPI ของเดือนจากยอดรายวัน', async () => {
   apiCall.mockImplementation(route({
     '/daily-result/machines': { data: ['NL9'] },
@@ -142,7 +165,7 @@ test('Daily Result: โหลดพัง → KPI เป็น …', async () =>
 });
 
 test('Daily Result: คำตอบของเดือนเก่าที่มาถึงทีหลังต้องไม่ทับเดือนที่เลือกล่าสุด', async () => {
-  const { fireEvent, act } = require('@testing-library/react');
+  const { act } = require('@testing-library/react');
   const target = Number(TODAY.slice(5, 7)) === 1 ? 2 : 1; // เดือนที่ไม่ใช่เดือนตั้งต้น
   let resolveOld;
   apiCall.mockImplementation((endpoint) => {

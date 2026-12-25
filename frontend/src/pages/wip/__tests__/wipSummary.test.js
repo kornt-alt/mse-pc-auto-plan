@@ -1,5 +1,5 @@
 import {
-  wipStatus, mergeStepOrders, wipTotal, summarizeWip, countWipFilters, matchesWipFilter, wipInline,
+  wipStatus, mergeStepOrders, wipTotal, summarizeWip, countWipFilters, matchesWipFilter, matchesWipSearch, wipInline,
   collectWipPages,
 } from '../wipSummary';
 
@@ -80,6 +80,13 @@ describe('wipSummary', () => {
     });
     expect(countWipFilters(rows, TODAY)).toEqual({ overdue: 1, urgent: 1, normal: 1, 'no-routing': 1 });
     expect(rows.filter((r) => matchesWipFilter(r, 'no-routing', TODAY)).map((r) => r.batch)).toEqual(['C']);
+  });
+
+  test('matchesWipSearch: Batch / Description / Model ไม่สนตัวพิมพ์ · model ไม่มีก็ไม่พัง', () => {
+    const r = row({ batch: '4001', description: 'SHAFT', model: 'KT12132-3' });
+    expect(['', '  ', '400', 'shaft', 'kt12132'].every((q) => matchesWipSearch(r, q))).toBe(true);
+    expect(matchesWipSearch(r, 'zzz')).toBe(false);
+    expect(matchesWipSearch(row({}), 'zzz')).toBe(false);
   });
 
   test('wipInline เรียงตามลำดับ step', () => {

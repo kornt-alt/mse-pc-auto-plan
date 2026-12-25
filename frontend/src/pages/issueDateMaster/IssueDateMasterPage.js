@@ -1,7 +1,7 @@
-// Issue Date Master — โมเดลไหนต้องปล่อยเอกสารล่วงหน้ากี่ "วันทำงาน" ก่อนวันเริ่มผลิต
+// JOB&MR DATE Master (เดิมชื่อ Issue Date Master — ชื่อใน DB/API/โค้ดยังเป็น issue_date) — โมเดลไหนต้องปล่อยเอกสารล่วงหน้ากี่ "วันทำงาน" ก่อนวันเริ่มผลิต
 //
 // ค่าจากหน้านี้ถูกใช้ตอนรันแผน: ระบบเขียน orders.issue_date = start_date ถอยหลัง N วันทำงาน
-// (ข้ามเสาร์-อาทิตย์และวันหยุดจาก master_holidays) แล้วโชว์ในคอลัมน์ Issue Date ของหน้า Orders
+// (ข้ามเสาร์-อาทิตย์และวันหยุดจาก master_holidays) แล้วโชว์ในคอลัมน์ JOB&MR DATE ของหน้า Orders
 //
 // ⚠️ โมเดลที่ "ไม่มีแถวในหน้านี้" ไม่ได้แปลว่าไม่มีวัน Issue — มันใช้ค่า default (backend เป็นคนบอกมา
 // ผ่าน default_lead_days) ข้อความบนหน้าต้องพูดเรื่องนี้ให้ชัด ไม่งั้นผู้ใช้จะเข้าใจว่าต้องกรอกครบทุกรุ่น
@@ -11,15 +11,10 @@ import { apiCall } from '../../api/client';
 import PageHeader from '../../components/shared/PageHeader';
 import ToastHost, { useToast } from '../../components/shared/ToastHost';
 import ConfirmModal from '../../components/shared/ConfirmModal';
-import useTableFilter from '../../components/shared/useTableFilter';
-import TableFilterBar from '../../components/shared/TableFilterBar';
+import useListTable, { SearchBox, NoMatchRow } from '../../components/shared/useListTable';
+import { FilterBar } from '../../components/table/useDataTable';
 import TablePagination from '../../components/shared/TablePagination';
 
-// ⚠️ ต้องเป็น module constant ไม่ใช่ useMemo — useTableFilter ผูกกับ identity ของอาร์เรย์นี้
-const FILTER_FIELDS = [
-  { key: 'model', label: 'Model', type: 'text', width: 220 },
-  { key: 'note', label: 'หมายเหตุ', type: 'text', width: 220 },
-];
 
 const LEAD_MAX = 365;
 const EMPTY_FORM = { model: '', lead_days: '', note: '' };
@@ -31,6 +26,14 @@ const fmtUpdated = (row) => {
   const date = d.toLocaleDateString('en-CA');
   return row.updated_by ? `${date} · ${row.updated_by}` : date;
 };
+
+const COLS = {
+  model: { get: (r) => r.model },
+  lead_days: { get: (r) => Number(r.lead_days) },
+  note: { get: (r) => r.note },
+  updated: { get: (r) => (r.updated_at ? fmtUpdated(r) : '') },
+};
+const LIST_OPTS = { search: (r) => [r.model, r.note] };
 
 const IssueDateMasterPage = () => {
   const [rows, setRows] = useState([]);
@@ -61,7 +64,7 @@ const IssueDateMasterPage = () => {
     fetchRows();
   }, [fetchRows]);
 
-  const table = useTableFilter(rows, FILTER_FIELDS, { pageSize: 20 });
+  const table = useListTable(rows, COLS, LIST_OPTS);
 
   const openAdd = () => setForm({ ...EMPTY_FORM, isEdit: false });
   const openEdit = (row) =>
@@ -122,7 +125,7 @@ const IssueDateMasterPage = () => {
     <Container fluid className="py-3">
       <PageHeader
         icon="bi-file-earmark-text"
-        title="Issue Date Master"
+        title="JOB&MR DATE Master"
         subtitle="จำนวนวันที่ต้องปล่อยเอกสารล่วงหน้าก่อนวันเริ่มผลิต แยกตามโมเดล"
       />
 
@@ -130,27 +133,20 @@ const IssueDateMasterPage = () => {
         <i className="bi bi-info-circle-fill" aria-hidden="true" />
         <span>
           นับเป็น <b>วันทำงาน</b> (ข้ามเสาร์-อาทิตย์และวันหยุดโรงงาน) โดยถอยหลังจากวันเริ่มผลิต ·
-          โมเดลที่ <b>ไม่อยู่ในตารางนี้</b> ใช้ค่า default <b>{defaultLead} วันทำงาน</b> ไม่ใช่ไม่มีวัน Issue
+          โมเดลที่ <b>ไม่อยู่ในตารางนี้</b> ใช้ค่า default <b>{defaultLead} วันทำงาน</b> ไม่ใช่ไม่มี JOB&MR DATE
         </span>
       </div>
 
-      <TableFilterBar
-        id="issue-date-filter"
-        fields={FILTER_FIELDS}
-        filters={table.filters}
-        options={table.options}
-        activeCount={table.activeCount}
-        onChange={table.setFilter}
-        onReset={table.resetFilters}
-      />
+      <FilterBar dt={table.dt} />
 
       <Card>
-        <Card.Header className="d-flex justify-content-between align-items-center">
+        <Card.Header className="d-flex flex-wrap gap-2 justify-content-between align-items-center">
           <span className="fw-bold">
-            {table.activeCount > 0
-              ? `โมเดลที่ตรงฟิลเตอร์ (${table.filteredCount} จาก ${table.total})`
+            {table.filtering
+              ? `โมเดลที่ตรงเงื่อนไข (${table.filteredCount} จาก ${table.total})`
               : `โมเดลที่ตั้งค่าไว้ (${table.total})`}
           </span>
+          <SearchBox value={table.q} onChange={table.setQ} placeholder="ค้นหารุ่น / หมายเหตุ" maxWidth={260} />
           <Button size="sm" className="btn-mse" onClick={openAdd}>
             <i className="bi bi-plus-lg me-1" aria-hidden="true" /> เพิ่มโมเดล
           </Button>
@@ -166,17 +162,19 @@ const IssueDateMasterPage = () => {
               <div>ยังไม่ได้ตั้งค่าโมเดลไหนเลย — ทุกโมเดลใช้ค่า default {defaultLead} วันทำงาน</div>
             </div>
           ) : (
+            <div className="mc-freeze">
             <Table hover size="sm" className="align-middle mb-0">
               <thead>
                 <tr>
-                  <th>Model</th>
-                  <th className="text-end" style={{ width: 140 }}>วันล่วงหน้า</th>
-                  <th>หมายเหตุ</th>
-                  <th style={{ width: 200 }}>แก้ล่าสุด</th>
-                  <th style={{ width: 90 }}>Action</th>
+                  {table.dt.th('model', 'Model')}
+                  {table.dt.th('lead_days', 'วันล่วงหน้า', { className: 'text-end', style: { width: 140 } })}
+                  {table.dt.th('note', 'หมายเหตุ')}
+                  {table.dt.th('updated', 'แก้ล่าสุด', { style: { width: 200 } })}
+                  <th style={{ width: 90 }}>จัดการ</th>
                 </tr>
               </thead>
               <tbody>
+                {table.rows.length === 0 && <NoMatchRow colSpan={5} onClear={table.clearAll} />}
                 {table.rows.map((row) => (
                   <tr key={row.model}>
                     <td className="num fw-bold">{row.model}</td>
@@ -211,6 +209,7 @@ const IssueDateMasterPage = () => {
                 ))}
               </tbody>
             </Table>
+            </div>
           )}
         </Card.Body>
       </Card>
@@ -219,15 +218,7 @@ const IssueDateMasterPage = () => {
         <TablePagination
           id="issue-date"
           unit="โมเดล"
-          page={table.page}
-          pageCount={table.pageCount}
-          pageSize={table.pageSize}
-          onPageChange={table.setPage}
-          onPageSizeChange={table.setPageSize}
-          from={table.from}
-          to={table.to}
-          filteredCount={table.filteredCount}
-          total={table.total}
+          {...table.pager}
         />
       )}
 

@@ -1,118 +1,132 @@
-/* MSE Auto Plan — brand theme
- * สีทุกค่าในไฟล์นี้คือสีที่ระบบใช้อยู่เดิม (ยกมาจาก Flutter/Material palette) แค่ตั้งชื่อให้เรียกซ้ำได้
- * ห้ามเพิ่มเฉดใหม่ — ถ้าต้องการสีที่ยังไม่มี ให้ใช้ตัวที่ใกล้เคียงที่สุดในตารางนี้
+/* MSE Auto Plan — ส่วนเฉพาะโปรเจกต์ ต่อจากธีมมาตรฐาน theme/korn.css
+ * สีทุกค่ามาจาก token --mc-* ใน korn.css · ชื่อเดิม --mse-* ยังใช้ได้ทุกที่ แค่ชี้ไปที่ --mc-* (จึงมีโหมดมืดเอง)
+ * ห้ามเขียนสีสว่างตายตัว (#fff, #eee …) ทั้งในไฟล์นี้และ inline style — โหมดมืดจะเป็นกล่องขาว
+ *   --mse-primary = สีพื้น (ปุ่ม/หัวตาราง) · --mse-link = สีตัวหนังสือ/เส้น — โหมดมืดสองตัวนี้ต่างกัน
  */
 :root {
   /* แบรนด์ */
-  --mse-primary: #154395;
-  --mse-primary-dark: #0e2f6b;
-  --mse-primary-soft: #e8eaf6;
-  --mse-accent: #ff9800;
-  --mse-info: #1565c0;
+  --mse-primary: var(--mc-blue);
+  --mse-primary-dark: var(--mc-blue-dark);
+  --mse-primary-soft: var(--mc-tint);
+  --mse-link: var(--mc-link);
+  --mse-accent: var(--mc-red);
+  --mse-info: var(--mc-blue);
 
-  /* สถานะ */
-  --mse-ok: #2e7d32;
-  --mse-ok-bg: #e8f5e9;
-  --mse-ng: #c62828;
-  --mse-ng-bg: #ffebee;
-  --mse-warn: #f57c00;
-  --mse-warn-bg: #fff3e0;
+  /* สถานะ — "เตือน" คงเป็นสีของตัวเอง (น้ำตาลทอง) เพราะถ้ารวมกับแดงจะแยก เตือน/ผิด ไม่ออก */
+  --mse-ok: var(--mc-green);
+  --mse-ok-bg: var(--bs-success-bg-subtle);
+  --mse-ng: var(--mc-red);
+  --mse-ng-bg: var(--bs-danger-bg-subtle);
+  --mse-warn: #9A5B00;
+  --mse-warn-bg: var(--mc-warn-bg);
 
   /* พื้นผิว */
-  --mse-surface: #fff;
-  --mse-canvas: #f4f6fa;
-  --mse-border: #dee2e6;
-  --mse-head-bg: #e8eaf6;
-  --mse-muted: #6c757d;
+  --mse-surface: var(--mc-surface);
+  --mse-canvas: var(--mc-surface-alt);
+  --mse-border: var(--mc-line);
+  --mse-head-bg: var(--mc-blue);
+  --mse-head-fg: #fff;
+  --mse-muted: var(--mc-muted);
 
   /* รูปทรง */
-  --mse-radius: 10px;
+  --mse-radius: 0.5rem;
   --mse-radius-sm: 6px;
 
   /* สเกลตัวอักษร */
-  --fs-page: 1.25rem;
+  --fs-page: 1.35rem;
   --fs-section: 1.05rem;
   --fs-body: 0.95rem;
   --fs-meta: 0.8rem;
+
+  /* ความสูง header ตอนย่อ (เลื่อนลงแล้ว) — แถบ sticky ในหน้าและความสูงกล่องตารางต้องหลบค่านี้ */
+  --mc-head-h: 63px;
+
+  --bs-info: var(--mc-blue);
+  --bs-info-text-emphasis: var(--mc-blue-dark);
+  --bs-info-bg-subtle: var(--mc-tint);
+  --bs-info-border-subtle: var(--bs-primary-border-subtle);
+  --bs-warning-text-emphasis: var(--mse-warn);
+  --bs-warning-bg-subtle: var(--mc-warn-bg);
+  --bs-warning-border-subtle: var(--mc-warn-border);
 }
 
-body {
-  background-color: var(--mse-canvas);
+:root[data-bs-theme="dark"] {
+  --mse-ok: #6FCB9C;
+  --mse-ng: #F1939E;
+  --mse-warn: #E9BE6A;
+  --bs-info-text-emphasis: #A9C4F2;
 }
 
-/* ===== navbar ===== */
-.navbar-mse {
-  background-color: var(--mse-primary) !important;
+/* ===== ปุ่ม (bootstrap คอมไพล์สีปุ่มตายตัว ต้องตั้ง --bs-btn-* เอง) ===== */
+.btn-mse,
+.btn-info {
+  --bs-btn-color: #fff; --bs-btn-bg: var(--mc-blue); --bs-btn-border-color: var(--mc-blue);
+  --bs-btn-hover-color: #fff; --bs-btn-hover-bg: var(--mc-blue-dark); --bs-btn-hover-border-color: var(--mc-blue-dark);
+  --bs-btn-active-color: #fff; --bs-btn-active-bg: var(--mc-blue-deep); --bs-btn-active-border-color: var(--mc-blue-deep);
+  --bs-btn-disabled-color: #fff; --bs-btn-disabled-bg: var(--mc-blue); --bs-btn-disabled-border-color: var(--mc-blue);
 }
-
-/* ลิงก์ใน navbar: active ขีดเส้นใต้ให้เห็นว่าอยู่หน้าไหน (เดิมต่างแค่ความทึบ มองแทบไม่ออก) */
-.navbar-mse .nav-link,
-.navbar-mse .dropdown-toggle.nav-link {
-  color: rgba(255, 255, 255, 0.82);
-  border-bottom: 2px solid transparent;
-  padding-bottom: 0.35rem;
+.btn-warning,
+.btn-outline-warning {
+  --bs-btn-color: var(--mse-warn); --bs-btn-bg: var(--mc-warn-bg); --bs-btn-border-color: var(--mse-warn);
+  --bs-btn-hover-color: var(--mc-surface); --bs-btn-hover-bg: var(--mse-warn); --bs-btn-hover-border-color: var(--mse-warn);
+  --bs-btn-active-color: var(--mc-surface); --bs-btn-active-bg: var(--mse-warn); --bs-btn-active-border-color: var(--mse-warn);
+  --bs-btn-disabled-color: var(--mse-warn); --bs-btn-disabled-bg: var(--mc-warn-bg); --bs-btn-disabled-border-color: var(--mse-warn);
 }
+.btn-outline-warning { --bs-btn-bg: transparent; }
+[data-bs-theme="dark"] .btn-outline-secondary { --bs-btn-color: var(--mc-muted); --bs-btn-border-color: var(--mc-muted); }
+[data-bs-theme="dark"] .btn-outline-success { --bs-btn-color: var(--mse-ok); --bs-btn-border-color: var(--mse-ok); }
+[data-bs-theme="dark"] .btn-outline-danger { --bs-btn-color: var(--mse-ng); --bs-btn-border-color: var(--mse-ng); }
 
-.navbar-mse .nav-link:hover,
-.navbar-mse .nav-link:focus-visible {
-  color: #fff;
-}
+.text-mse,
+.text-info { color: var(--mc-link) !important; }
+.text-warning { color: var(--mse-warn) !important; }
+[data-bs-theme="dark"] .text-primary { color: var(--mc-link) !important; }
+[data-bs-theme="dark"] .text-success { color: var(--mse-ok) !important; }
+[data-bs-theme="dark"] .text-danger { color: var(--mse-ng) !important; }
 
-/* .nav-item.active = กลุ่ม dropdown ที่หน้าปัจจุบันเป็นลูกของมัน
- * (react-bootstrap วาง className ของ NavDropdown ไว้ที่ wrapper ไม่ใช่ที่ตัว .nav-link ข้างใน) */
-.navbar-mse .nav-link.active,
-.navbar-mse .nav-item.active > .nav-link,
-.navbar-mse .nav-item.show > .nav-link {
-  color: #fff;
-  font-weight: 600;
-  border-bottom-color: var(--mse-accent);
-}
+/* badge: พื้นอ่อน/เข้มคงที่ ตัวหนังสือจึงต้องไม่ไหลตามโหมด (.text-dark ในโหมดมืดกลายเป็นสีสว่าง) */
+.badge.bg-warning { background-color: var(--mc-warn-bg) !important; color: var(--mse-warn) !important; border: 1px solid var(--mc-warn-border); }
+.badge.bg-info { background-color: var(--mc-tint-strong) !important; color: var(--mc-link) !important; }
+.badge.bg-light { background-color: var(--mc-surface-alt) !important; color: var(--mc-ink) !important; border: 1px solid var(--mc-line); }
 
-.navbar-mse .dropdown-menu {
-  border: 0;
-  border-radius: var(--mse-radius-sm);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
-}
+.toast.bg-warning { background-color: var(--mc-warn-bg) !important; color: var(--mse-warn); border: 1px solid var(--mse-warn); }
+.toast.bg-info { background-color: var(--mc-blue) !important; }
 
-.navbar-mse .dropdown-item.active,
-.navbar-mse .dropdown-item:active {
-  background-color: var(--mse-primary);
-  color: #fff;
-}
-
-/* ===== ปุ่มแบรนด์ ===== */
-.btn-mse {
-  background-color: var(--mse-primary);
-  border-color: var(--mse-primary);
-  color: #fff;
-}
-
-.btn-mse:hover,
-.btn-mse:focus {
-  background-color: var(--mse-primary-dark);
-  border-color: var(--mse-primary-dark);
-  color: #fff;
-}
-
-.btn-mse:disabled {
-  background-color: var(--mse-primary);
-  border-color: var(--mse-primary);
-  color: #fff;
-}
-
-.text-mse {
-  color: var(--mse-primary);
-}
-
-/* โฟกัสต้องมองเห็นได้ทุกปุ่ม (เดิม .btn-mse ไม่มีวงโฟกัสเลย) */
+/* โฟกัสต้องมองเห็นได้ทุกปุ่ม */
 .btn:focus-visible,
 .nav-link:focus-visible,
 .dropdown-item:focus-visible,
 .form-control:focus-visible {
-  outline: 3px solid var(--mse-accent);
+  outline: 3px solid var(--mc-link);
   outline-offset: 2px;
   box-shadow: none;
 }
+
+/* ===== header / หน้าแรก ===== */
+.mc-hero { margin-top: -1rem; }
+.mc-hero__inner { padding: 3rem 0 2.75rem; }
+.mc-section { padding: 2rem 0 0.5rem; }
+.mc-footer { margin-top: 2.5rem; border-top-width: 3px; }
+.mc-footer__bottom { border-top: 0; align-items: center; }
+.mc-footer .mc-logo { height: 26px; }
+@media (max-width: 991.98px) {
+  /* เมนูยาวกว่าจอ (กลุ่มตั้งค่า 9 รายการ) — header ค้างบนสุด จึงต้องเลื่อนในตัวเมนูเองได้ */
+  .mc-mainbar .navbar-collapse { max-height: calc(100dvh - 110px); overflow-y: auto; }
+}
+
+/* แถบบันทึก/เครื่องมือที่ค้างใต้ header */
+.mse-sticky-bar {
+  position: sticky;
+  top: var(--mc-head-h);
+  z-index: 5;
+  background: var(--mc-surface);
+  border: 1px solid var(--mc-line);
+  border-radius: var(--mse-radius);
+  box-shadow: 0 6px 14px var(--mc-shadow);
+}
+
+/* ระยะบนของทุกหน้าเท่ากัน — .mc-main เว้นให้แล้ว หน้าที่ใส่ py-3 เองจะห่างกว่าหน้าอื่น */
+.mc-main .mc-page > .container-fluid.py-3 { padding-top: 0 !important; }
 
 /* ===== หัวหน้า (PageHeader) ===== */
 .page-header {
@@ -126,7 +140,7 @@ body {
 .page-header__title {
   font-size: var(--fs-page);
   font-weight: 700;
-  color: var(--mse-primary);
+  color: var(--mc-link);
   margin: 0;
   display: flex;
   align-items: center;
@@ -153,7 +167,7 @@ body {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  margin-bottom: 1rem;
+  margin-bottom: 0.75rem;
 }
 
 .mse-toolbar__end {
@@ -163,6 +177,8 @@ body {
   align-items: center;
   gap: 0.5rem;
 }
+
+.mse-search { max-width: 320px; }
 
 /* ===== chip สถานะ ===== */
 .chip {
@@ -177,30 +193,11 @@ body {
   white-space: nowrap;
 }
 
-.chip-ok {
-  background-color: var(--mse-ok-bg);
-  color: var(--mse-ok);
-}
-
-.chip-ng {
-  background-color: var(--mse-ng-bg);
-  color: var(--mse-ng);
-}
-
-.chip-warn {
-  background-color: var(--mse-warn-bg);
-  color: var(--mse-warn);
-}
-
-.chip-info {
-  background-color: var(--mse-primary-soft);
-  color: var(--mse-primary);
-}
-
-.chip-muted {
-  background-color: #eee;
-  color: #555;
-}
+.chip-ok { background-color: var(--mse-ok-bg); color: var(--mse-ok); }
+.chip-ng { background-color: var(--mse-ng-bg); color: var(--mse-ng); }
+.chip-warn { background-color: var(--mse-warn-bg); color: var(--mse-warn); }
+.chip-info { background-color: var(--mc-tint-strong); color: var(--mc-link); }
+.chip-muted { background-color: var(--mc-bg-soft); color: var(--mse-muted); }
 
 /* ตัวเลขหลักตรงกันทุกแถว — ใช้กับคอลัมน์ตัวเลข/วันที่/รหัส Batch */
 .num {
@@ -208,18 +205,34 @@ body {
 }
 
 /* ===== ตาราง ===== */
-.table > thead {
-  background-color: var(--mse-head-bg);
-}
+/* หัวตารางพื้นน้ำเงินตัวขาวจาก korn.css · ห้ามใส่ nowrap ที่นี่ — ตารางแคบต้องตัดบรรทัดได้ ไม่งั้นดันหน้าเลื่อนซ้ายขวา */
+.table > thead th { font-size: var(--fs-meta); vertical-align: middle; }
+.table > thead .text-muted,
+.rpt-table > thead .text-muted { color: rgba(255, 255, 255, 0.78) !important; }
+.table > thead .btn-link { color: #fff; }
 
-/* ไม่ใส่ white-space: nowrap — ตารางแคบ (ผู้ใช้งาน/ปฏิทิน/ผู้รับอีเมล) ไม่มีกรอบเลื่อนแนวนอน
- * หัวคอลัมน์ต้องตัดบรรทัดได้เหมือนเดิม ไม่งั้นดันหน้าให้เลื่อนซ้ายขวา */
-.table > thead th {
-  font-size: var(--fs-meta);
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
-  color: #37474f;
-}
+/* กล่องตารางเลื่อนเอง: เผื่อที่ให้ header ที่ค้างอยู่ด้านบน */
+.mc-freeze { max-height: max(320px, calc(100dvh - var(--mc-head-h) - 1.5rem)); border: 1px solid var(--mc-line); }
+.mc-freeze > .table { margin-bottom: 0; }
+.card .mc-freeze { border: 0; border-radius: 0 0 var(--mse-radius) var(--mse-radius); }
+/* ตารางกว้าง: หัวคอลัมน์ไม่ตัดบรรทัด (อยู่ในกล่องเลื่อนของตัวเองแล้ว) */
+.mc-freeze--wide thead th { white-space: nowrap; }
+
+.mc-freeze--wide tbody td { white-space: nowrap; }
+.mc-freeze .table > :not(caption) > * > * { padding-left: 0.6rem; padding-right: 0.6rem; }
+.table .btn { white-space: nowrap; }
+
+/* สีแถว — ตั้งที่ --bs-table-bg เท่านั้น (bootstrap ทาพื้นที่ td ทับ backgroundColor ของ tr) */
+.table > tbody > tr.row-ok { --bs-table-bg: var(--mse-ok-bg); }
+.table > tbody > tr.row-ng { --bs-table-bg: var(--mse-ng-bg); }
+.table > tbody > tr.row-warn { --bs-table-bg: var(--mse-warn-bg); }
+.table > tbody > tr.row-info { --bs-table-bg: var(--mc-tint); }
+.table > tbody > tr.row-mark { --bs-table-bg: var(--mc-highlight); }
+.table > tbody > tr.row-alt { --bs-table-bg: var(--mc-surface-alt); }
+.table > tbody > tr:is(.row-ok, .row-ng, .row-warn, .row-info, .row-mark, .row-alt) > * { background-color: var(--bs-table-bg); }
+.table-warning { --bs-table-bg: var(--mse-warn-bg); --bs-table-color: var(--mc-ink); --bs-table-border-color: var(--mc-line); }
+.table-primary { --bs-table-bg: var(--mc-tint-strong); --bs-table-color: var(--mc-ink); --bs-table-border-color: var(--mc-line); }
+.table-light, .table-secondary { --bs-table-bg: var(--mc-surface-alt); --bs-table-color: var(--mc-ink); --bs-table-border-color: var(--mc-line); }
 
 /* ตารางกว้าง — เลื่อนแนวนอนในกรอบตัวเอง */
 .matrix-scroll {
@@ -232,12 +245,6 @@ body {
   left: 0;
   background-color: var(--mse-surface);
   z-index: 2;
-}
-
-/* ===== การ์ด ===== */
-.card {
-  border-color: var(--mse-border);
-  border-radius: var(--mse-radius);
 }
 
 /* ===== หน้า Shop Floor (ใช้นิ้วกดบนจอสัมผัส) ===== */
@@ -262,19 +269,9 @@ body {
   color: var(--mse-muted);
 }
 
-.empty-state .bi {
+.empty-state > .bi {
   font-size: 3rem;
   display: block;
   margin-bottom: 0.75rem;
   opacity: 0.55;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
 }

@@ -28,6 +28,8 @@ import PlanRunsDialog from './PlanRunsDialog';
 import SapRefreshDialog from './SapRefreshDialog';
 import { buildPlanDiff, computeSortByDueDate } from './planDiff';
 import { buildPlanDetail, buildMachineSchedule } from './planDetail';
+import { FilterBar, useDataTable } from '../../components/table/useDataTable';
+import { NoMatchRow } from '../../components/shared/useListTable';
 import OrderFilterPanel from './OrderFilterPanel';
 import {
   EMPTY_FILTERS, dateFilterActive, countActiveDateFilters, matchOrderDates,
@@ -42,9 +44,10 @@ const DATE_EDIT_META = {
   confirm: { endpoint: 'confirm-date', bodyKey: 'confirm_reply_date', title: 'วัน Confirm ส่งมอบ (VIP)', label: 'เลือกวัน Confirm', icon: 'bi-star-fill' },
   // Release ซ่อนจากหน้าจอแล้ว (2026-10-02) — engine ยังอ่าน release_date, endpoint/ประวัติยังอยู่ เปิดกลับได้ด้วยการคืนคอลัมน์
   release: { endpoint: 'release-date', bodyKey: 'release_date', title: 'วัน Release งาน', label: 'เลือกวัน Release', icon: 'bi-calendar-check' },
+  // JOB&MR DATE = ชื่อบนจอของ issue_date (เปลี่ยน 2026-12-25)
   // ปกติระบบเติมวัน Issue ให้เองตอนรันแผน (start_date ถอยหลังตามจำนวนวันของโมเดล)
   // กล่องนี้คือการแก้มือทับ ซึ่งตั้งธง issue_date_manual กันไม่ให้ replan รอบหน้าทับกลับ
-  issue: { endpoint: 'issue-date', bodyKey: 'issue_date', title: 'วัน Issue', label: 'เลือกวัน Issue', icon: 'bi-file-earmark-text' },
+  issue: { endpoint: 'issue-date', bodyKey: 'issue_date', title: 'JOB&MR DATE', label: 'เลือก JOB&MR DATE', icon: 'bi-file-earmark-text' },
 };
 
 // ===== helpers =====
@@ -105,8 +108,8 @@ const EXPORT_COLUMNS = [
   { key: 'planning_mode', label: 'Delivery mode', value: (o) => (o.planning_mode === 'backward' ? 'Backward' : 'Forward') },
   { key: 'qty', label: 'Qty' },
   { key: 'due_date', label: 'Due Date', value: (o) => shortDate(o.due_date) },
-  { key: 'issue_date', label: 'Issue Date', value: (o) => shortDate(o.issue_date) },
-  { key: 'issue_date_manual', label: 'Issue แก้มือ', value: (o) => (isManualIssueDate(o) ? 'ใช่' : '') },
+  { key: 'issue_date', label: 'JOB&MR DATE', value: (o) => shortDate(o.issue_date) },
+  { key: 'issue_date_manual', label: 'JOB&MR DATE แก้มือ', value: (o) => (isManualIssueDate(o) ? 'ใช่' : '') },
   { key: 'material_ready_date', label: 'Material', value: (o) => shortDate(o.material_ready_date) },
   { key: 'confirm_reply_date', label: 'Confirm', value: (o) => shortDate(o.confirm_reply_date) },
   { key: 'start_date', label: 'Start', value: (o) => shortDate(o.start_date) },
@@ -114,6 +117,26 @@ const EXPORT_COLUMNS = [
   { key: 'program_notes', label: 'หมายเหตุ' },
   { key: 'priority', label: 'Priority' },
 ];
+
+// เรียง/กรองที่หัวคอลัมน์ = "ดูเฉย ๆ" ไม่แตะ priority — ระหว่างนั้นล็อกการลาก (ดู filterActive)
+const buildCols = (today) => ({
+  batch: { label: 'Batch ID', get: (o) => o.batch },
+  model: { label: 'Model', get: (o) => o.model },
+  description: { label: 'Description', get: (o) => o.description },
+  mat_no: { label: "Mat'l No.", get: (o) => o.component_material },
+  mat_name: { label: "Mat'l Name", get: (o) => o.component_material_desc },
+  wip: { label: 'WIP', get: (o) => (formatWip(o.wip) === '-' ? '' : formatWip(o.wip)) },
+  mode: { label: 'Delivery mode', get: (o) => (o.planning_mode === 'backward' ? 'Backward' : 'Forward') },
+  qty: { label: 'Qty', get: (o) => Number(o.qty) || 0 },
+  due: { label: 'Due Date', get: (o) => String(o.due_date || '').slice(0, 10) },
+  issue: { label: 'JOB&MR DATE', get: (o) => String(o.issue_date || '').slice(0, 10) },
+  material: { label: 'Material', get: (o) => String(o.material_ready_date || '').slice(0, 10) },
+  confirm: { label: 'Confirm', get: (o) => String(o.confirm_reply_date || '').slice(0, 10) },
+  start: { label: 'Start', get: (o) => String(o.start_date || '').slice(0, 10) },
+  fg: { label: 'FG', get: (o) => String(o.fg_date || '').slice(0, 10) },
+  arrived: { label: "Mat'l เข้า", get: (o) => (effectiveArrived(o, today) ? "Mat'l OK" : 'ยังไม่เข้า/ผิดปกติ') },
+  priority: { label: 'Priority', get: (o) => Number(o.priority ?? 99) },
+});
 
 // แผน "ค้าง" ถ้ามีการแก้ไขหลังวางแผนล่าสุด (เทียบ string 'YYYY-MM-DD HH:MM:SS')
 const isPlanOutdated = (lastPlan, lastEdit) => {
@@ -143,14 +166,13 @@ const SortableRow = ({ order, today, dragLocked, datesLocked, canPlan, canEditDa
   const style = {
     transform: CSS.Transform.toString(transform),
     transition,
-    backgroundColor: order.isReadyToClose ? 'rgba(40, 167, 69, 0.15)' : undefined,
     opacity: isDragging ? 0.6 : 1,
   };
 
   const due = dueDateInfo(order.due_date);
 
   return (
-    <tr ref={setNodeRef} style={style}>
+    <tr ref={setNodeRef} style={style} className={checked ? 'mc-row-selected' : order.isReadyToClose ? 'row-ok' : undefined}>
       {/* ติ๊กเลือก → "อัปเดตจาก SAP" (ADMIN/PLANNER — PUT /upload/orders/refresh เป็น writeRoles) */}
       {canPlan && (
         <td className="text-center align-middle">
@@ -166,7 +188,7 @@ const SortableRow = ({ order, today, dragLocked, datesLocked, canPlan, canEditDa
         <span
           {...attributes}
           {...listeners}
-          title={!canPlan ? 'ไม่มีสิทธิ์จัดลำดับ' : dragLocked ? 'ล้างคำค้นหา/ตัวกรองก่อนจึงจะจัดลำดับได้' : 'ลากเพื่อจัดลำดับ'}
+          title={!canPlan ? 'ไม่มีสิทธิ์จัดลำดับ' : dragLocked ? 'ล้างคำค้นหา/ตัวกรอง/การเรียงก่อนจึงจะจัดลำดับได้' : 'ลากเพื่อจัดลำดับ'}
           style={{
             cursor: dragLocked ? 'not-allowed' : 'grab',
             color: dragLocked ? 'var(--mse-border)' : 'var(--mse-muted)',
@@ -258,7 +280,7 @@ const SortableRow = ({ order, today, dragLocked, datesLocked, canPlan, canEditDa
           size="sm"
           className="p-0 text-decoration-none num"
           disabled={datesLocked}
-          title={canEditMaterial ? 'แก้วัน Issue' : 'ดูประวัติวัน Issue'}
+          title={canEditMaterial ? 'แก้ JOB&MR DATE' : 'ดูประวัติ JOB&MR DATE'}
           onClick={() => onEditDate('issue', order)}
         >
           {shortDate(order.issue_date)}
@@ -321,9 +343,9 @@ const SortableRow = ({ order, today, dragLocked, datesLocked, canPlan, canEditDa
               style={{
                 minWidth: 120,
                 fontWeight: 600,
-                color: ok ? '#0f5132' : '#842029',
-                borderColor: ok ? '#198754' : '#dc3545',
-                backgroundColor: ok ? 'rgba(25,135,84,0.10)' : 'rgba(220,53,69,0.10)',
+                color: ok ? 'var(--mse-ok)' : 'var(--mse-ng)',
+                borderColor: ok ? 'var(--mse-ok)' : 'var(--mse-ng)',
+                backgroundColor: ok ? 'var(--mse-ok-bg)' : 'var(--mse-ng-bg)',
               }}
             >
               <option value="ok">Mat&apos;l OK</option>
@@ -482,7 +504,7 @@ const OrderControlTower = () => {
     apiCall('/system/settings').then(setSettings).catch(() => {});
   }, [fetchOrders, fetchTimestamps, fetchHorizon, fetchLastRun]);
 
-  const filteredOrders = useMemo(() => {
+  const pageFiltered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     let list = orders;
     if (q) {
@@ -500,6 +522,9 @@ const OrderControlTower = () => {
     }
     return list;
   }, [orders, searchQuery, dateFilters]);
+  const cols = useMemo(() => buildCols(today), [today]);
+  const dt = useDataTable(pageFiltered, cols);
+  const filteredOrders = dt.rows; // สิ่งที่เห็นบนจอ — เลือกทั้งหมด / Export / SortableContext ใช้ตัวนี้
 
   const toggleSelect = useCallback((batch) => setSelected((prev) => {
     const next = new Set(prev);
@@ -508,6 +533,8 @@ const OrderControlTower = () => {
     return next;
   }), []);
   // "เลือกทั้งหมด" = ใบที่เห็นอยู่ (ผ่านค้นหา/ตัวกรอง) — กดซ้ำเอาออกเฉพาะใบที่เห็น
+  // ติ๊กไว้แล้วกรองทีหลัง — แถวที่มองไม่เห็นยังโดนอัปเดตด้วย ต้องบอกในแถบล่าง
+  const hiddenSelected = orders.filter((o) => selected.has(o.batch)).length - filteredOrders.filter((o) => selected.has(o.batch)).length;
   const allVisibleSelected = filteredOrders.length > 0 && filteredOrders.every((o) => selected.has(o.batch));
   const toggleSelectVisible = () => setSelected((prev) => {
     const next = new Set(prev);
@@ -519,8 +546,8 @@ const OrderControlTower = () => {
   });
 
   const searchActive = searchQuery.trim() !== '';
-  // ตัวกรองใด ๆ (ค้นหา หรือ วันที่) กำลังทำงาน → ล็อกการลากจัดลำดับ
-  const filterActive = searchActive || dateFilterActive(dateFilters);
+  // ตัวกรอง/การเรียงใด ๆ กำลังทำงาน → ล็อกการลากจัดลำดับ (ลำดับบนจอไม่ใช่ลำดับ priority จริง)
+  const filterActive = searchActive || dateFilterActive(dateFilters) || dt.active > 0 || dt.sorted;
   const activeDateCount = countActiveDateFilters(dateFilters);
 
   const handleFilterChange = useCallback(
@@ -537,7 +564,7 @@ const OrderControlTower = () => {
     if (!over || active.id === over.id) return;
     if (!canPlan) return;
     if (filterActive) {
-      showToast('กรุณาล้างคำค้นหา/ตัวกรองก่อนทำการจัดลำดับใหม่', 'warning');
+      showToast('กรุณาล้างคำค้นหา/ตัวกรอง/การเรียงก่อนทำการจัดลำดับใหม่', 'warning');
       return;
     }
 
@@ -692,7 +719,7 @@ const OrderControlTower = () => {
       const cw = decoded.capacity_warning;
       if (cw) {
         showToast(
-          `⚠️ ปฏิทินอาจไม่พอ: วางแผนไม่ได้ ${cw.unplanned_count} งาน`
+          `ปฏิทินอาจไม่พอ: วางแผนไม่ได้ ${cw.unplanned_count} งาน`
           + (cw.last_calendar_date ? ` (ปฏิทินถึง ${cw.last_calendar_date})` : '')
           + ' — กรุณาสร้างปฏิทินเพิ่มแล้ว Replan อีกครั้ง',
           'warning',
@@ -897,7 +924,7 @@ const OrderControlTower = () => {
       await fetchOrders();
       await fetchTimestamps();
       setPreviousOrderList(null);
-      showToast('⏪ คืนลำดับเดิมสำเร็จ — กด Replan เพื่อคำนวณแผนใหม่', 'warning');
+      showToast('คืนลำดับเดิมสำเร็จ — กด Replan เพื่อคำนวณแผนใหม่', 'warning');
     } catch (err) {
       showToast(err.message, 'danger');
     } finally {
@@ -906,6 +933,8 @@ const OrderControlTower = () => {
   };
 
   const busy = isPlanning || !!preview;
+  // ลากค้างอยู่ (ยังไม่บันทึก) → ปิดเรียง/กรองที่หัว ไม่งั้นมองไม่เห็นลำดับที่กำลังจะบันทึก
+  const th = (key, className) => dt.th(key, cols[key].label, { className, sortable: !reorderDirty, filterable: !reorderDirty });
 
   return (
     <Container fluid className="pb-4">
@@ -914,7 +943,7 @@ const OrderControlTower = () => {
         title="Order Management"
         subtitle="จัดลำดับความสำคัญของออเดอร์ แล้วสั่งคำนวณแผนการผลิต"
         status={
-          <div className="d-flex align-items-center gap-3 border rounded bg-white px-3 py-1">
+          <div className="d-flex align-items-center gap-3 border rounded px-3 py-1 flex-wrap">
             <span
               className={`chip ${outdated ? 'chip-ng' : 'chip-ok'}`}
               title={outdated ? 'มีการแก้ไขหลังวางแผนล่าสุด' : 'แผนเป็นปัจจุบัน'}
@@ -1008,33 +1037,17 @@ const OrderControlTower = () => {
           variant={showFilters || activeDateCount ? 'primary' : 'outline-primary'}
           onClick={() => setShowFilters((s) => !s)}
           aria-expanded={showFilters}
-          title="ตัวกรองวันที่"
+          title="กรองเป็นช่วงวันที่ (กรองค่าอื่นกดกรวยที่หัวคอลัมน์)"
         >
-          <i className="bi bi-funnel me-1" aria-hidden="true" /> ตัวกรอง
+          <i className="bi bi-funnel me-1" aria-hidden="true" /> ช่วงวันที่
           {activeDateCount > 0 && (
             <Badge bg="light" text="dark" className="ms-1">{activeDateCount}</Badge>
           )}
         </Button>
 
         {canPlan && (
-          <Button className="btn-mse" onClick={() => setFormOrder(null)} disabled={reorderDirty}>
+          <Button variant="outline-primary" onClick={() => setFormOrder(null)} disabled={reorderDirty}>
             <i className="bi bi-plus-lg me-1" aria-hidden="true" /> เพิ่มออเดอร์
-          </Button>
-        )}
-
-        {canPlan && (
-          <Button
-            variant="outline-primary"
-            disabled={selected.size === 0 || reorderDirty}
-            title="ดึงข้อมูลจาก SAP (Hana) ของใบที่ติ๊ก แล้วอัปเดต Model / Description / Qty / Due / Mat'l"
-            onClick={() => setSapOrders(orders.filter((o) => selected.has(o.batch)))}
-          >
-            <i className="bi bi-cloud-arrow-down me-1" aria-hidden="true" /> อัปเดตจาก SAP ({selected.size})
-          </Button>
-        )}
-        {canPlan && selected.size > 0 && (
-          <Button variant="link" className="p-0" onClick={() => setSelected(new Set())}>
-            ล้างที่เลือก
           </Button>
         )}
 
@@ -1059,14 +1072,13 @@ const OrderControlTower = () => {
           ) : (
             <>
               {canPlan && (<>
-              <Button
-                variant="warning"
-                disabled={!previousOrderList || busy}
-                onClick={handleUndo}
-              >
-                <i className="bi bi-arrow-90deg-left me-1" aria-hidden="true" /> ย้อนกลับ
-              </Button>
-              <Button variant="info" disabled={busy} className="text-white" onClick={handleReplan}>
+              {/* มีลำดับก่อนหน้าให้คืนเท่านั้นถึงโผล่ */}
+              {previousOrderList && (
+                <Button variant="outline-warning" disabled={busy} onClick={handleUndo} title="คืนลำดับ/ข้อมูลออเดอร์ก่อนการเปลี่ยนล่าสุด">
+                  <i className="bi bi-arrow-90deg-left me-1" aria-hidden="true" /> คืนลำดับเดิม
+                </Button>
+              )}
+              <Button className="btn-mse" disabled={busy} onClick={handleReplan} title="คำนวณแผนใหม่ (ดูผลก่อนยืนยัน)">
                 {isPlanning ? (
                   <Spinner animation="border" size="sm" className="me-1" />
                 ) : (
@@ -1074,8 +1086,8 @@ const OrderControlTower = () => {
                 )}
                 Replan
               </Button>
-              <Button variant="outline-primary" disabled={busy} onClick={handleSortByDueDate}>
-                <i className="bi bi-arrow-down-up me-1" aria-hidden="true" /> เรียงตาม Due Date
+              <Button variant="outline-primary" disabled={busy} onClick={handleSortByDueDate} title="เปลี่ยน Priority จริงตาม Due Date (ดูผลก่อนบันทึก) — แค่อยากดูเรียงวัน กดที่หัวคอลัมน์แทน">
+                <i className="bi bi-sort-numeric-down me-1" aria-hidden="true" /> จัด Priority ตาม Due
               </Button>
               </>)}
               <Button
@@ -1100,6 +1112,15 @@ const OrderControlTower = () => {
         />
       )}
 
+      <FilterBar dt={dt} />
+      {dt.sorted && (
+        <div className="small text-muted mb-2">
+          <i className="bi bi-arrow-down-up me-1" aria-hidden="true" />
+          เรียงดูตาม {dt.sortLabel} — Priority จริงไม่เปลี่ยน ลากจัดลำดับไม่ได้ระหว่างนี้
+          <Button size="sm" variant="link" className="py-0" onClick={dt.reset}>กลับลำดับ Priority</Button>
+        </div>
+      )}
+
       {/* ===== ตาราง orders ===== */}
       {loading ? (
         <div className="text-center py-5">
@@ -1116,13 +1137,13 @@ const OrderControlTower = () => {
           )}
         </div>
       ) : (
-        <div style={{ overflowX: 'auto' }}>
+        <div className="mc-freeze mc-freeze--wide">
           <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
             <SortableContext
               items={filteredOrders.map((o) => o.batch)}
               strategy={verticalListSortingStrategy}
             >
-              <Table hover size="sm" className="align-middle bg-white">
+              <Table hover size="sm" className="align-middle">
                 <thead>
                   <tr>
                     {canPlan && (
@@ -1130,7 +1151,7 @@ const OrderControlTower = () => {
                         <Form.Check
                           type="checkbox"
                           aria-label="เลือกทั้งหมดที่แสดง"
-                          title="เลือก/ยกเลิกทุกใบที่แสดงอยู่"
+                          title="เลือก/ยกเลิกทุกใบที่แสดงอยู่ (เลือกแล้วอัปเดตจาก SAP ได้)"
                           checked={allVisibleSelected}
                           onChange={toggleSelectVisible}
                         />
@@ -1138,25 +1159,31 @@ const OrderControlTower = () => {
                     )}
                     <th style={{ width: 40 }}></th>
                     <th style={{ width: 90 }}>Action</th>
-                    <th>Batch ID</th>
-                    <th>Model</th>
-                    <th>Description</th>
-                    <th>Mat'l No.</th>
-                    <th>Mat'l Name</th>
-                    <th>WIP</th>
-                    <th>Delivery mode</th>
-                    <th>Qty</th>
-                    <th>Due Date</th>
-                    <th>Issue Date</th>
-                    <th>Material</th>
-                    <th>Confirm</th>
-                    <th>Start</th>
-                    <th>FG</th>
-                    <th className="text-center">Mat'l เข้า</th>
-                    <th className="text-center">Priority</th>
+                    {th('batch')}
+                    {th('model')}
+                    {th('description')}
+                    {th('mat_no')}
+                    {th('mat_name')}
+                    {th('wip')}
+                    {th('mode')}
+                    {th('qty')}
+                    {th('due')}
+                    {th('issue')}
+                    {th('material')}
+                    {th('confirm')}
+                    {th('start')}
+                    {th('fg')}
+                    {th('arrived', 'text-center')}
+                    {th('priority', 'text-center')}
                   </tr>
                 </thead>
                 <tbody>
+                  {filteredOrders.length === 0 && (
+                    <NoMatchRow
+                      colSpan={canPlan ? 19 : 18}
+                      onClear={() => { setSearchQuery(''); resetDateFilters(); dt.reset(); }}
+                    />
+                  )}
                   {filteredOrders.map((order) => (
                     <SortableRow
                       key={order.batch}
@@ -1182,6 +1209,25 @@ const OrderControlTower = () => {
               </Table>
             </SortableContext>
           </DndContext>
+        </div>
+      )}
+
+      {canPlan && selected.size > 0 && (
+        <div className="mc-selection-bar">
+          <span>
+            เลือกอยู่ <strong className="num">{selected.size}</strong> ใบ{hiddenSelected > 0 && <span className="text-danger"> (ถูกกรองซ่อนอยู่ {hiddenSelected} ใบ)</span>}
+            <Button size="sm" variant="link" onClick={() => setSelected(new Set())}>ล้างที่เลือก</Button>
+          </span>
+          <Button
+            className="btn-mse"
+            disabled={reorderDirty}
+            title={reorderDirty
+              ? 'บันทึกหรือยกเลิกลำดับที่ลากไว้ก่อน'
+              : "ดึงข้อมูลจาก SAP (Hana) ของใบที่ติ๊ก แล้วอัปเดต Model / Description / Qty / Due / Mat'l"}
+            onClick={() => setSapOrders(orders.filter((o) => selected.has(o.batch)))}
+          >
+            <i className="bi bi-cloud-arrow-down me-1" aria-hidden="true" /> อัปเดตจาก SAP ({selected.size})
+          </Button>
         </div>
       )}
 
